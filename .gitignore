@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.vsix
+.env*
+*.pem
+*.key
+*.log
+.vscode-test/
+apps/vscode-extension/LICENSE
+.archvision/

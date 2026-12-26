@@ -1,0 +1,40 @@
+# ArchVision AI
+
+See how a codebase fits together, what a change can affect, and where it has drifted from its design.
+
+ArchVision parses your source on your own computer and draws the architecture it finds. Every component links back to the file and line it came from, and anything inferred is drawn differently from anything proven.
+
+## Get started
+
+1. Open a JavaScript or TypeScript project folder.
+2. Run **ArchVision: Analyze Project** from the Command Palette, or use the ArchVision icon in the Activity Bar.
+3. Open **Architecture** and select any component to see its evidence. Double-click to open its source.
+
+## What it does
+
+| Without AI | With your own AI key |
+| --- | --- |
+| Twelve diagram types, including C4, entity, sequence, and data flow | Written descriptions of components |
+| Change impact from your Git changes | An explanation of a change and what to check |
+| Drift against an approved baseline | A deeper architecture review |
+| Rule checks, with your own rules | Design of a new system from an idea |
+| A guided project tour | |
+| PNG, SVG, PDF, PowerPoint, GIF, Mermaid, Markdown, JSON | |
+
+AI providers: Anthropic Claude, OpenAI, Google Gemini, Groq, OpenRouter, Ollama, and OpenAI-compatible endpoints.
+
+## Privacy
+
+- Your code is parsed, never run, and nothing is uploaded by scanning. There is no telemetry.
+- Before an AI request, you see the destination and the exact text. Nothing is sent until you approve it.
+- API keys are kept in your operating system's keychain by VS Code. They are never written to settings or files.
+- `.env` files, private keys, `.git`, and `node_modules` are always excluded, and likely secrets are masked. Masking uses patterns and can miss unusual formats, so read the preview.
+
+## Limits
+
+Source analysis covers JavaScript, TypeScript, Prisma, and SQL. Express, Next.js, Mongoose, and common constructor injection are understood; other frameworks appear as files and imports. Calls made through reflection, string names, or generated code are not found.
+
+## Settings
+
+- `archvision.exclude`: files never read or sent, in `.gitignore` syntax
+- `archvision.outputDirectory`: where documents are saved (default `.archvision`)

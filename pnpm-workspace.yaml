@@ -1,0 +1,13 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+# None of these install scripts are needed: esbuild ships its binary as an optional
+# dependency, vsce-sign is only used to publish, and protobufjs prints a notice.
+allowBuilds:
+  '@vscode/vsce-sign': false
+  esbuild: false
+  protobufjs: false
+
+overrides:
+  # pptxgenjs asks for an older version with known denial-of-service problems.
+  image-size: ^2.0.3

@@ -1,0 +1,8 @@
+{
+  "name": "orders-api",
+  "description": "Order management service",
+  "type": "module",
+  "scripts": { "dev": "tsx watch src/index.ts", "migrate": "psql -f migrations/001_init.sql" },
+  "dependencies": { "express": "^5.0.0", "pg": "^8.0.0" },
+  "devDependencies": { "typescript": "^5.9.0", "tsx": "^4.0.0" }
+}

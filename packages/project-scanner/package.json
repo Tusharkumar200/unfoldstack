@@ -1,0 +1,17 @@
+{
+  "name": "@archvision/project-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./discover": "./src/discover.ts"
+  },
+  "dependencies": {
+    "@archvision/shared": "workspace:*",
+    "fast-glob": "^3.3.3",
+    "ignore": "^7.0.18",
+    "typescript": "6.0.3",
+    "yaml": "^2.9.1"
+  }
+}

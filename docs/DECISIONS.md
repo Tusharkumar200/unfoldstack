@@ -1,0 +1,21 @@
+# Decisions
+
+Newest last. Each entry gives the decision, the reason, and when to look at it again.
+
+1. **Two independent products.** The extension and the skill share a JSON format, not code. Either works alone.
+2. **Six packages.** The original plan listed about twelve. Impact, drift, review, and onboarding all work on the same graph, so they live in `architecture-engine`. Split one out if something else needs it alone.
+3. **TypeScript pinned to 6.0.3.** Version 7 removes the compiler API used for parsing. Revisit when a replacement API is stable.
+4. **Syntax only, no type checker.** Much faster and works without installed dependencies. Dynamic dispatch is missed, and unresolved items are listed as unknowns.
+5. **Tree-sitter postponed.** It adds nothing for the languages supported now. Add it with Python.
+6. **A worker thread for heavy work.** Keeps VS Code responsive, and ending the thread is a cancel that always works.
+7. **One scene for all exports.** Fixing a drawing fixes every format. PowerPoint uses native shapes up to 60 components, then an image.
+8. **Preview, then send by id.** The page never holds a prompt it could alter. The preview and the request are built by the same function.
+9. **AI settings are user-level.** A cloned repository must not choose where code goes.
+10. **No default model except for Claude.** Other providers' model names change often, and a wrong guess fails confusingly. Users pick from the provider's list.
+11. **AI output is never "detected".** Confidence is capped at 0.8.
+12. **GIF only for sequences.** They have an order to play. Animating other diagrams would only be decoration.
+13. **Drawings are capped at 220 components and 300 links.** Beyond that they are unreadable and layout takes minutes. The strongest links are kept, and the number left out is shown.
+14. **The system overview omits links inside a layer.** With them it was too tall to read. The module view has them.
+15. **Provider addresses are always set explicitly.** The SDKs otherwise read environment variables, and a request could go somewhere other than the previewed destination.
+16. **MIT license.** A default the product owner should confirm before publishing.
+17. **The engine is several files, not one.** Windows antivirus checked a new 7 MB engine for about 15 seconds before its first use. TypeScript, ELK, and the export libraries are now separate files that are checked side by side.
