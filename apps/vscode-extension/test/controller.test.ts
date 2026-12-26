@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Method, Params, Result } from '@archvision/shared';
+import { NO_EDITS, type Method, type Params, type Result } from '@archvision/shared';
 import * as ai from '../src/ai';
 import { Controller } from '../src/controller';
 import { buildEngine, copyExample, git } from './helpers';
@@ -75,17 +75,24 @@ describe('analysis', () => {
     expect((await call('app.state')).busy).toBeNull();
     expect((await call('project.analyze')).project).not.toBeNull();
   });
-  it('merges moved components into the saved layout and can reset it', async () => {
+  it('saves edits as a whole, so undo can also take one back', async () => {
     await call('project.analyze');
     const request = { view: 'er', model: 'project' } as const;
-    const [a, b] = (await call('view.get', request)).nodes;
-    await call('view.saveLayout', { request, layout: { positions: { [a!.id]: { x: 900, y: 1 } }, hidden: [] } });
-    await call('view.saveLayout', { request, layout: { positions: { [b!.id]: { x: 5, y: 900 } }, hidden: [] } });
-    const d = await call('view.get', request);
-    expect(d.nodes.find((n) => n.id === a!.id)!.x).toBe(900);
+    const draw = () => call('view.get', { request, style: 'bright' });
+    const [a, b] = (await draw()).nodes;
+    const at = (id: string, x: number, y: number) => ({ ...NO_EDITS, positions: { [id]: { x, y } } });
+    await call('view.saveEdits', { request, edits: at(a!.id, 900, 1) });
+    expect((await draw()).nodes.find((n) => n.id === a!.id)!.x).toBe(900);
+    await call('view.saveEdits', { request, edits: at(b!.id, 5, 900) });
+    const d = await draw();
     expect(d.nodes.find((n) => n.id === b!.id)!.y).toBe(900);
-    await call('view.saveLayout', { request, layout: { positions: {}, hidden: [] } });
-    expect((await call('view.get', request)).nodes.find((n) => n.id === a!.id)!.x).toBe(a!.x);
+    expect(d.nodes.find((n) => n.id === a!.id)!.x).not.toBe(900);
+    await call('view.saveEdits', { request, edits: NO_EDITS });
+    expect((await draw()).nodes.find((n) => n.id === a!.id)!.x).toBe(a!.x);
+  });
+  it('remembers the chosen style', async () => {
+    await call('style.set', { style: 'night' });
+    expect((await call('app.state')).style).toBe('night');
   });
 });
 describe('Git', () => {
@@ -127,7 +134,7 @@ describe('files', () => {
     host.record.existing = 'cancel';
     expect((await save()).files).toEqual([]);
     await expect(
-      call('export.diagram', { requests: [{ view: 'er', model: 'project' }], format: 'gif', theme: 'light' }),
+      call('export.diagram', { requests: [{ view: 'er', model: 'project' }], format: 'gif', style: 'bright' }),
     ).rejects.toThrow('sequence');
   });
   it('refuses an output folder outside the project', async () => {

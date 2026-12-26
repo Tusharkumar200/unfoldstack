@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ArchEdge, ArchNode, DriftReport, Evidence, Finding, ImpactReport, ReviewReport, Technology } from './model';
-import { Diagram, ExportFormat, LayoutOverride, Theme, ViewRequest } from './diagram';
+import { Diagram, DiagramEdits, ExportFormat, StyleId, ViewRequest } from './diagram';
 
 export const ProviderId = z.enum(['anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom']);
 export type ProviderId = z.infer<typeof ProviderId>;
@@ -82,6 +82,8 @@ export const AppState = z.object({
   ai: ProviderState,
   exclusions: z.array(z.string()),
   outputDir: z.string(),
+  /** Unset until the user picks one. */
+  style: StyleId.optional(),
 });
 export type AppState = z.infer<typeof AppState>;
 
@@ -124,9 +126,10 @@ export const METHODS = {
   'app.state': { params: none, result: AppState },
   'project.analyze': { params: z.object({ force: z.boolean().default(false) }), result: AppState },
   'project.cancel': { params: none, result: ok },
-  'view.get': { params: ViewRequest, result: Diagram },
-  /** Adds to the saved layout; an empty layout clears it. */
-  'view.saveLayout': { params: z.object({ request: ViewRequest, layout: LayoutOverride }), result: ok },
+  'view.get': { params: z.object({ request: ViewRequest, style: StyleId }), result: Diagram },
+  /** Replaces everything the user changed about this diagram. */
+  'view.saveEdits': { params: z.object({ request: ViewRequest, edits: DiagramEdits }), result: ok },
+  'style.set': { params: z.object({ style: StyleId }), result: ok },
   'view.mermaid': { params: ViewRequest, result: z.object({ text: z.string() }) },
   'node.get': {
     params: z.object({ model: z.enum(['project', 'design']).default('project'), id: z.string() }),
@@ -144,7 +147,7 @@ export const METHODS = {
   'rules.open': { params: none, result: ok },
   'onboarding.get': { params: none, result: z.array(TourStep) },
   'export.diagram': {
-    params: z.object({ requests: z.array(ViewRequest).min(1).max(20), format: ExportFormat, theme: Theme }),
+    params: z.object({ requests: z.array(ViewRequest).min(1).max(20), format: ExportFormat, style: StyleId }),
     result: z.object({ files: z.array(z.string()) }),
   },
   'export.document': {

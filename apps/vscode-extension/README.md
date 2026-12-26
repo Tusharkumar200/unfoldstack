@@ -8,7 +8,16 @@ ArchVision parses your source on your own computer and draws the architecture it
 
 1. Open a JavaScript or TypeScript project folder.
 2. Run **ArchVision: Analyze Project** from the Command Palette, or use the ArchVision icon in the Activity Bar.
-3. Open **Architecture** and select any component to see its evidence. Double-click to open its source.
+3. Open **Architecture** and select any component to see its evidence and open its source.
+4. Choose a visual style from the toolbar, and double-click any text to rename it.
+
+## Make it yours
+
+- **Six visual styles:** Bright icons, Cloud tiles, Night 3D, Colour cards, Bold blocks, and Blueprint.
+- **Edit the drawing:** change names, descriptions, symbols, and colours; move or hide components; add your own and drag between them to connect. Everything can be undone.
+- **Exports match the screen,** including your edits. PowerPoint slides use shapes you can keep editing.
+
+Edits change only the drawing. The analysis and your code stay as they are.
 
 ## What it does
 

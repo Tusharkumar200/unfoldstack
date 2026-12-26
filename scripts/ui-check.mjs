@@ -213,7 +213,7 @@ await step('slow drawings: the last view asked for wins, and search waits for it
   const slow = { er: 900, 'low-level': 300 };
   controller.call = async function (method, params) {
     const reply = await call.call(this, method, params);
-    if (method === 'view.get') await new Promise((r) => setTimeout(r, slow[params.view] ?? 0));
+    if (method === 'view.get') await new Promise((r) => setTimeout(r, slow[params.request.view] ?? 0));
     return reply;
   };
   try {
@@ -246,6 +246,111 @@ await step('a dragged component stays where it was put', async () => {
   const again = await page.locator(`[data-id="${id}"]`).first().getAttribute('style');
   const at = (s) => /translate\([^)]*\)/.exec(s)?.[0];
   expect(at(again) === at(moved), `${at(moved)} became ${at(again)}`);
+});
+const place = (l) => l.evaluate((e) => (({ x, y }) => ({ x, y }))(e.getBoundingClientRect()));
+const names = () => page.locator('.react-flow__node').evaluateAll((all) => all.map((n) => n.textContent));
+await step('selecting a component neither moves nor resizes the drawing', async () => {
+  await views.getByRole('button', { name: 'System overview' }).click();
+  const node = page.locator('.react-flow__node').first();
+  await node.waitFor();
+  await page.waitForTimeout(400);
+  const before = await place(node);
+  await node.click();
+  await page.getByRole('region', { name: 'Appearance' }).waitFor();
+  await page.waitForTimeout(400);
+  const after = await place(node);
+  expect(Math.abs(before.x - after.x) + Math.abs(before.y - after.y) < 1, JSON.stringify({ before, after }));
+  await shot('14-selected');
+});
+await step('rename, recolour and change the symbol, then undo and redo', async () => {
+  const panel = page.getByRole('complementary', { name: 'Selected component' });
+  await panel.getByLabel('Name', { exact: true }).fill('Storefront');
+  await page.keyboard.press('Enter');
+  await panel.getByRole('heading', { name: 'Storefront' }).waitFor();
+  await panel.getByRole('button', { name: 'Mobile app' }).click();
+  await panel.locator('button[aria-label="Mobile app"][aria-pressed="true"]').waitFor();
+  await panel
+    .getByRole('button', { name: /^Colour #/ })
+    .nth(3)
+    .click();
+  await page.waitForTimeout(400);
+  await shot('15-edited');
+  await panel.getByRole('button', { name: 'Close details' }).click();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(300);
+  }
+  expect(!(await names()).some((t) => t.includes('Storefront')), 'undo left the new name');
+  await button('Redo').click();
+  await page.locator('.react-flow__node', { hasText: 'Storefront' }).waitFor();
+});
+await step('double-click renames in place', async () => {
+  await page.locator('.react-flow__node', { hasText: 'Storefront' }).dblclick();
+  await page.keyboard.type('Shop window');
+  await page.keyboard.press('Enter');
+  await page.locator('.react-flow__node', { hasText: 'Shop window' }).waitFor();
+  await page.keyboard.press('Escape');
+});
+await step('add a component, connect it, label the link, then delete it', async () => {
+  await button('Add').click();
+  await shot('16-add');
+  await page.getByRole('dialog', { name: 'Add a component' }).getByRole('button', { name: 'Load balancer' }).click();
+  const added = page.locator('.react-flow__node[data-id^="custom:"]');
+  await added.waitFor();
+  await page.getByText('It was not found in the code').waitFor();
+  await page
+    .getByRole('complementary', { name: 'Selected component' })
+    .getByRole('button', { name: 'Close details' })
+    .click();
+  // Out of the way of whatever is in the middle, so the grip can be reached.
+  const b = await added.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 130, b.y + 90, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await added.hover();
+  const grip = await added.locator('.joins').first().boundingBox();
+  const to = await page.locator('.react-flow__node', { hasText: 'Shop window' }).boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 4, { steps: 12 });
+  await page.mouse.up();
+  const link = page.getByRole('complementary', { name: 'Selected link' });
+  await link.getByLabel('Label', { exact: true }).fill('sends visitors');
+  await page.keyboard.press('Enter');
+  await page.locator('.react-flow__edgelabel-renderer', { hasText: 'sends visitors' }).waitFor();
+  await shot('17-connected');
+  await added.click();
+  await page.keyboard.press('Delete');
+  await added.waitFor({ state: 'detached' });
+  expect(!(await page.getByText('sends visitors').count()), 'the link outlived its component');
+});
+await step('every visual style draws, and the choice is kept', async () => {
+  for (const s of ['Bright', 'Cloud', 'Night', 'Colour', 'Bold', 'Blueprint']) {
+    await page.locator('button[aria-haspopup="dialog"]').first().click();
+    const picker = page.getByRole('dialog', { name: 'Visual style' });
+    if (s === 'Bright') await shot('18-styles');
+    await picker.getByRole('button', { name: new RegExp(`^${s}`) }).click();
+    await page.locator('button[aria-haspopup="dialog"]', { hasText: new RegExp(`^\\s*${s}`) }).waitFor();
+    await page.waitForTimeout(400);
+    await shot(`style-${s.toLowerCase()}`);
+  }
+  expect((await controller.call('app.state', {})).style === 'blueprint', 'the style was not saved');
+  await controller.call('style.set', { style: 'bright' });
+});
+await step('menus hide, and the flow animates', async () => {
+  await button('Hide menus').click();
+  await page.getByRole('button', { name: 'Animate flow' }).click();
+  await page.locator('.react-flow animateMotion').first().waitFor({ state: 'attached' });
+  await shot('19-wide');
+  await page.getByRole('button', { name: 'Stop flow' }).click();
+  await button('Show menus').click();
+});
+await step('remove all edits brings back what the code says', async () => {
+  await button('Remove all edits').click();
+  await page.waitForTimeout(400);
+  expect(!(await names()).some((t) => t.includes('Shop window')), 'an edit survived');
 });
 await step('exports from the toolbar', async () => {
   await page.getByLabel('Export this diagram').selectOption('png');

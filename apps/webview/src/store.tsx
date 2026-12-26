@@ -10,6 +10,7 @@ import type {
   Result,
   ReviewReport,
   Screen,
+  StyleId,
   TourStep,
   ViewRequest,
 } from '@archvision/shared';
@@ -39,6 +40,8 @@ interface Store {
   /** Increments when a command asks the current screen to run. */
   runToken: number;
   theme: 'light' | 'dark';
+  /** The look of every diagram. */
+  style: StyleId;
   go: (s: Screen, v?: ViewRequest) => void;
   setResults: (r: Partial<Results>) => void;
   notify: (n?: Notice) => void;
@@ -98,6 +101,12 @@ export function Provider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => remember({ screen, view }), [screen, view]);
+  // Good news clears itself. Problems stay until they are read.
+  useEffect(() => {
+    if (!notice || notice.error) return;
+    const t = setTimeout(() => notify(undefined), notice.file ? 12_000 : 5_000);
+    return () => clearTimeout(t);
+  }, [notice]);
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(themeNow()));
     observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -123,6 +132,8 @@ export function Provider({ children }: { children: ReactNode }) {
       results,
       runToken,
       theme,
+      // Until one is chosen, follow the editor: a white sheet in a dark window is a glare.
+      style: state?.style ?? (theme === 'dark' ? 'cloud' : 'bright'),
       go,
       setResults,
       notify,

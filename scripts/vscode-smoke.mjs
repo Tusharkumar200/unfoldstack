@@ -41,9 +41,9 @@ exports.run = async () => {
     let last; const state = await until(async () => { last = await api.controller.call('app.state', {}); return last.project && !last.busy && last; });
     ok('the page loads and its request scans the project', state && state.project.counts.endpoints === 7, JSON.stringify({ seen, waited: Date.now() - began, busy: last.busy, counts: last.project && last.project.counts, visible: api.panel().visible, focused: vscode.window.state.focused }));
     for (const c of ['generateArchitecture', 'generateErDiagram', 'generateSequenceDiagram', 'reviewArchitecture', 'startOnboarding', 'exportDocumentation', 'configureProvider', 'designSystem']) await vscode.commands.executeCommand('archvision.' + c);
-    const d = await api.controller.call('view.get', { view: 'er' });
+    const d = await api.controller.call('view.get', { request: { view: 'er' }, style: 'bright' });
     ok('diagrams are drawn', d.nodes.length === 3, d.nodes.length);
-    const files = (await api.controller.call('export.diagram', { requests: [{ view: 'high-level' }, { view: 'sequence' }], format: 'pdf', theme: 'light' })).files;
+    const files = (await api.controller.call('export.diagram', { requests: [{ view: 'high-level' }, { view: 'sequence' }], format: 'pdf', style: 'bright' })).files;
     ok('PDF export from the packaged worker', files.length === 1 && fs.readFileSync(path.join(${JSON.stringify(project)}, files[0])).subarray(0, 5).toString() === '%PDF-', files);
     await api.controller.call('source.open', { file: 'server/server.js', line: 3 });
     const editor = vscode.window.activeTextEditor;

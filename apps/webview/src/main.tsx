@@ -20,16 +20,16 @@ import { Design, Documents, Drift, Impact, Onboarding, Overview, ProviderSetting
 import { Provider, useApp } from './store';
 import { Button, Dialog, Problem, Working } from './ui';
 
-const NAV: [Screen, string, ComponentType<{ size?: number; className?: string }>][] = [
-  ['overview', 'Overview', House],
-  ['architecture', 'Architecture', Waypoints],
-  ['impact', 'Change impact', GitCompareArrows],
-  ['drift', 'Drift', Ruler],
-  ['review', 'Review', ListChecks],
-  ['onboarding', 'Project tour', Compass],
-  ['design', 'New system', Lightbulb],
-  ['documents', 'Documents', FileDown],
-  ['provider', 'AI provider', KeyRound],
+const NAV: [Screen, string, ComponentType<{ size?: number; className?: string; color?: string }>, string][] = [
+  ['overview', 'Overview', House, 'ui'],
+  ['architecture', 'Architecture', Waypoints, 'api'],
+  ['impact', 'Change impact', GitCompareArrows, 'external'],
+  ['drift', 'Drift', Ruler, 'data'],
+  ['review', 'Review', ListChecks, 'logic'],
+  ['onboarding', 'Project tour', Compass, 'ui'],
+  ['design', 'New system', Lightbulb, 'data'],
+  ['documents', 'Documents', FileDown, 'api'],
+  ['provider', 'AI provider', KeyRound, 'logic'],
 ];
 const SCREENS: Record<Screen, ComponentType> = {
   welcome: Welcome,
@@ -159,7 +159,7 @@ function App() {
           <span className="max-[760px]:hidden">ArchVision</span>
           <span className="hidden max-[760px]:inline">AV</span>
         </button>
-        {NAV.map(([id, label, Icon]) => (
+        {NAV.map(([id, label, Icon, color]) => (
           <button
             key={id}
             type="button"
@@ -172,7 +172,7 @@ function App() {
               screen === id ? 'bg-active text-active-text' : 'hover:bg-hover',
             )}
           >
-            <Icon size={16} className="shrink-0" />
+            <Icon size={17} className="shrink-0" color={screen === id ? 'currentColor' : `var(--${color})`} />
             <span className="max-[760px]:hidden">{label}</span>
           </button>
         ))}
@@ -184,7 +184,7 @@ function App() {
           </Guard>
         </div>
         {(b || notice) && (
-          <div className="border-t border-rule bg-side">
+          <div className="relative z-40 border-t border-rule bg-side">
             {b && (
               <div className="flex items-center gap-4 px-4 py-2" role="status">
                 <span className="w-[210px] truncate">{b.label}</span>

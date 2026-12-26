@@ -11,9 +11,10 @@
   src: url('@expo-google-fonts/ibm-plex-sans/600SemiBold/IBMPlexSans_600SemiBold.ttf');
 }
 
-/* The frame follows the editor's own theme. The drawing sheet keeps its own ink and paper,
-   so a diagram on screen matches the file you export. */
+/* The frame follows the editor's own theme. The drawing takes its colours from the chosen
+   style, so a diagram on screen matches the file you export. */
 :root {
+  /* The sheet's own colours are replaced by the chosen style; see sheetColors. */
   --paper: #f3f6f8;
   --panel: #ffffff;
   --ink: #1c2b36;
@@ -129,16 +130,35 @@ button:disabled {
 }
 
 .react-flow {
-  --xy-background-color: var(--paper);
+  /* The sheet behind shows through, with its grid if the style has one. */
+  --xy-background-color: transparent;
   --xy-controls-button-background-color: var(--panel);
   --xy-controls-button-color: var(--ink);
   --xy-controls-button-border-color: var(--group-line);
   --xy-controls-button-background-color-hover: var(--group);
   --xy-controls-button-color-hover: var(--ink);
 }
+.react-flow button.react-flow__controls-button {
+  color: var(--ink);
+  background: var(--panel);
+}
 .react-flow__handle {
   opacity: 0;
   pointer-events: none;
+}
+/* Grips for drawing a new link, shown while a component is under the pointer. */
+.react-flow__handle.joins {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--paper);
+  background: var(--signal);
+  transition: opacity 120ms;
+}
+.react-flow__node:hover .joins,
+.react-flow__node.selected .joins,
+.react-flow__node:focus-visible .joins {
+  opacity: 1;
+  pointer-events: auto;
 }
 .react-flow__node:focus-visible {
   outline: 2px solid var(--focus);

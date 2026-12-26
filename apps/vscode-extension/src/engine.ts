@@ -23,15 +23,15 @@ import type { ExportAssets } from '@archvision/export-engine';
 import type {
   ArchitectureModel,
   Diagram,
+  DiagramEdits,
   DesignBrief,
   DriftReport,
   ExportFormat,
   ImpactReport,
-  LayoutOverride,
   ProjectSummary,
+  StyleId,
   ReviewReport,
   Rule,
-  Theme,
   TourStep,
   ViewRequest,
 } from '@archvision/shared';
@@ -47,7 +47,8 @@ export interface ScanParams {
 }
 interface Drawn {
   request: ViewRequest;
-  layout?: LayoutOverride;
+  style: StyleId;
+  edits: DiagramEdits;
 }
 let scan: ProjectScan | undefined;
 let assets: Promise<ExportAssets> | undefined;
@@ -104,21 +105,20 @@ const ops = {
     return summarize(m, r?.findings ?? [], r?.rulesChecked.length ?? 0);
   },
   layout: (p: Drawn & { impact?: ImpactReport }): Promise<Diagram> =>
-    layoutView(model(p.request.model), p.request, p.layout, p.impact),
-  async mermaid(p: { request: ViewRequest; impact?: ImpactReport }) {
-    return toMermaid(model(p.request.model), p.request, p.impact);
+    layoutView(model(p.request.model), p.request, p.style, p.edits, p.impact),
+  async mermaid(p: { request: ViewRequest; edits: DiagramEdits; impact?: ImpactReport }) {
+    return toMermaid(model(p.request.model), p.request, p.impact, p.edits);
   },
   async export(p: {
     items: Drawn[];
     format: Exclude<ExportFormat, 'mermaid'>;
-    theme: Theme;
     impact?: ImpactReport;
   }): Promise<{ name: string; data: Uint8Array }[]> {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on demand from its own bundle
     const { exportGif, exportPdf, exportPng, exportPptx, exportSvg } = require('./exports.js') as typeof Exports;
     const a = await loadAssets();
     const drawn = await Promise.all(
-      p.items.map((i) => layoutView(model(i.request.model), i.request, i.layout, p.impact)),
+      p.items.map((i) => layoutView(model(i.request.model), i.request, i.style, i.edits, p.impact)),
     );
     const usable = drawn.filter((d) => !d.empty && d.nodes.length);
     if (!usable.length) throw new Error(drawn[0]?.empty ?? 'There is nothing to export.');
@@ -127,12 +127,15 @@ const ops = {
       return [
         {
           name: usable.length > 1 ? 'architecture' : usable[0]!.view,
-          data: await exportPdf(usable, p.theme, a, `${m.name} architecture`),
+          data: await exportPdf(usable, a, `${m.name} architecture`),
         },
       ];
     if (p.format === 'pptx')
       return [
-        { name: usable.length > 1 ? 'architecture' : usable[0]!.view, data: await exportPptx(m, usable, p.theme, a) },
+        {
+          name: usable.length > 1 ? 'architecture' : usable[0]!.view,
+          data: await exportPptx(m, usable, p.items[0]!.style, a),
+        },
       ];
     const out: { name: string; data: Uint8Array }[] = [];
     for (const d of usable) {
@@ -142,12 +145,7 @@ const ops = {
       }
       out.push({
         name: d.view,
-        data:
-          p.format === 'svg'
-            ? exportSvg(d, p.theme, a)
-            : p.format === 'gif'
-              ? await exportGif(d, p.theme, a)
-              : await exportPng(d, p.theme, a),
+        data: p.format === 'svg' ? exportSvg(d, a) : p.format === 'gif' ? await exportGif(d, a) : await exportPng(d, a),
       });
     }
     if (!out.length) throw new Error('Animated export works on request sequences, because they have an order to play.');

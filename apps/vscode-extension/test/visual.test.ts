@@ -2,8 +2,8 @@
 import mermaid from 'mermaid';
 import { describe, expect, it } from 'vitest';
 import type { ViewId } from '@archvision/shared';
-import { ViewId as Views } from '@archvision/shared';
-import { buildScene, buildView, layoutView, toMermaid, toSvg } from '@archvision/visual-engine';
+import { DiagramEdits, NO_EDITS, StyleId, ViewId as Views } from '@archvision/shared';
+import { buildScene, buildView, layoutView, symbolFor, toMermaid, toSvg } from '@archvision/visual-engine';
 import { modelOf } from './helpers';
 
 const views = Views.options.filter((v): v is ViewId => v !== 'impact');
@@ -23,8 +23,12 @@ describe.each(['mern-application', 'nextjs-application', 'nodejs-api'])('%s', as
           a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
           `${a.title} overlaps ${b.title}`,
         ).toBe(false);
-    const svg = new DOMParser().parseFromString(toSvg(buildScene(d, 'light')), 'image/svg+xml');
-    expect(svg.querySelector('parsererror')).toBeNull();
+    for (const style of StyleId.options) {
+      const text = toSvg(buildScene(await layoutView(m, { view, model: 'project' }, style)));
+      expect(text, style).not.toMatch(/NaN|undefined/);
+      const svg = new DOMParser().parseFromString(text, 'image/svg+xml');
+      expect(svg.querySelector('parsererror'), style).toBeNull();
+    }
   });
 });
 describe('hostile names', async () => {
@@ -34,20 +38,68 @@ describe('hostile names', async () => {
     const text = toMermaid(m, { view, model: 'project' });
     await expect(mermaid.parse(text)).resolves.toBeTruthy();
     expect(text).not.toMatch(/^\s*click /m);
-    expect(toSvg(buildScene(await layoutView(m, { view, model: 'project' }), 'dark'))).not.toContain('<script');
+    expect(toSvg(buildScene(await layoutView(m, { view, model: 'project' })))).not.toContain('<script');
   });
 });
 it('keeps moved and hidden components as the user left them', async () => {
   const m = await modelOf('mern-application');
   const [a, b] = (await layoutView(m, { view: 'er', model: 'project' })).nodes;
-  const d = await layoutView(
-    m,
-    { view: 'er', model: 'project' },
-    { positions: { [a!.id]: { x: -300, y: 40 } }, hidden: [b!.id] },
-  );
+  const d = await layoutView(m, { view: 'er', model: 'project' }, 'bright', {
+    ...NO_EDITS,
+    positions: { [a!.id]: { x: -300, y: 40 } },
+    hidden: [b!.id],
+  });
   expect(d.nodes.find((n) => n.id === a!.id)).toMatchObject({ x: -300, y: 40 });
   expect(d.nodes.some((n) => n.id === b!.id)).toBe(false);
   expect(d.x).toBeLessThanOrEqual(-300);
+});
+it('draws what the user added, renamed, recoloured and connected, in the picture and in Mermaid', async () => {
+  const m = await modelOf('mern-application');
+  const request = { view: 'high-level', model: 'project' } as const;
+  const before = await layoutView(m, request);
+  const [n] = before.nodes;
+  const edge = before.edges[0]!;
+  const edits: DiagramEdits = {
+    ...NO_EDITS,
+    title: 'My shop',
+    nodes: { [n!.id]: { title: 'Storefront', symbol: 'phone', color: '#123456' } },
+    edges: { [edge.id]: { hidden: true } },
+    added: [{ id: 'custom:lb', symbol: 'balancer', title: 'Load balancer' }],
+    links: [{ id: 'custom:l', from: 'custom:lb', to: n!.id }],
+  };
+  const d = await layoutView(m, request, 'bright', edits);
+  expect(d.title).toBe('My shop');
+  expect(d.nodes.find((x) => x.id === n!.id)).toMatchObject({
+    title: 'Storefront',
+    symbol: 'phone',
+    color: '#123456',
+  });
+  expect(d.nodes.find((x) => x.id === 'custom:lb')).toMatchObject({ custom: true, symbol: 'balancer' });
+  expect(d.edges.some((e) => e.id === edge.id)).toBe(false);
+  expect(d.edges.find((e) => e.id === 'custom:l')).toMatchObject({ custom: true, to: n!.id });
+  const text = toMermaid(m, request, undefined, edits);
+  await expect(mermaid.parse(text)).resolves.toBeTruthy();
+  expect(text).toContain('Load balancer');
+  expect(text).toContain('Storefront');
+});
+it('accepts only plain colours and its own identifiers in edits', () => {
+  const ok = (e: object) => DiagramEdits.safeParse({ ...NO_EDITS, ...e }).success;
+  expect(ok({ nodes: { a: { color: '#12abEF' } } })).toBe(true);
+  expect(ok({ nodes: { a: { color: 'url(https://example.com)' } } })).toBe(false);
+  expect(ok({ nodes: { a: { symbol: '<script>' } } })).toBe(false);
+  expect(ok({ added: [{ id: 'file:server.js', symbol: 'api', title: 'x' }] })).toBe(false);
+});
+it.each([
+  ['database', 'MongoDB', 'database'],
+  ['database', 'Redis', 'cache'],
+  ['integration', 'Stripe', 'payment'],
+  ['application', 'React client', 'browser'],
+  ['application', 'React Native app', 'phone'],
+  ['application', 'Express server', 'server'],
+  ['actor', 'User', 'users'],
+  ['infrastructure', 'mongo', 'database'],
+] as const)('%s “%s” gets the %s symbol', (type, title, symbol) => {
+  expect(symbolFor({ type, title })).toBe(symbol);
 });
 it('caps very large views and says how much was left out', async () => {
   const m = structuredClone(await modelOf('mern-application'));

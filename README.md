@@ -15,7 +15,9 @@ Everything runs on your computer. There is no account, server, or telemetry. AI 
 | --- | --- |
 | Project scan | Files, imports, calls, endpoints with full paths, middleware, entities, technologies, outside services, environment variable names |
 | Diagrams | System overview, modules, file structure, C4 context, containers and components, request sequence, authentication flow, API flow, entities, data flow, deployment |
-| Editing | Move and hide components, filter by layer, search, zoom, highlight relationships, open source from any component |
+| Visual styles | Six: Bright icons, Cloud tiles, Night 3D, Colour cards, Bold blocks, Blueprint. Exports use the style you see |
+| Editing | Rename anything by double-clicking it, change symbols and colours, move, hide, add and connect components, undo and redo |
+| Exploring | Search, zoom, filter by layer, highlight relationships, animate the flow, open source from any component |
 | Change impact | Follows dependencies outward from your Git changes, with a path and confidence for each effect |
 | Drift | Compares the code with an approved baseline, and finds docs that point at missing files or endpoints |
 | Review | Eight built-in rules, plus your own in `.archvision/rules.json` |
@@ -23,7 +25,7 @@ Everything runs on your computer. There is no account, server, or telemetry. AI 
 | AI (optional) | Descriptions, change explanations, deeper review, and design of new systems |
 | Exports | PNG, SVG, PDF, editable PowerPoint, animated GIF for sequences, Mermaid, Markdown, JSON |
 
-Solid lines were found in code, dashed lines are inferred, and dotted lines are recommendations. AI output is never shown as found in code.
+Solid lines were found in code, dashed lines are inferred, and dotted lines are recommendations. Components you add yourself have a dotted outline, and your edits change only the drawing, never the analysis or your code. AI output is never shown as found in code.
 
 ## Requirements
 

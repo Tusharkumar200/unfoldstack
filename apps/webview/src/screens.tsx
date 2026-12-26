@@ -5,12 +5,15 @@ import type {
   Params,
   ProviderId,
   ReviewReport,
-  Theme,
+  StyleId,
+  SymbolId,
   ViewId,
   ViewRequest,
 } from '@archvision/shared';
 import { VIEW_INFO } from '@archvision/shared';
-import { DiagramStage, useExport } from './architecture';
+import { STYLES, type Layer } from '@archvision/visual-engine/draw';
+import { SymbolTile } from './drawn';
+import { DiagramPreview, useExport } from './architecture';
 import { useApp, useRun } from './store';
 import { Button, Empty, fieldClass, Findings, Page, Section, Select, Source, Working } from './ui';
 
@@ -109,12 +112,18 @@ export function Overview() {
   const c = p.counts;
   const problems = p.health.high + p.health.medium + p.health.low;
   const open = (view: ViewId) => go('architecture', { view, model: 'project' });
-  const facts: [number, string, ViewId][] = [
-    [c.modules, c.modules === 1 ? 'module' : 'modules', 'modules'],
-    [c.endpoints, c.endpoints === 1 ? 'endpoint' : 'endpoints', 'api-flow'],
-    [c.entities, c.entities === 1 ? 'data entity' : 'data entities', 'er'],
-    [c.components, 'pages and components', 'data-flow'],
-    [c.integrations, c.integrations === 1 ? 'external service' : 'external services', 'c4-context'],
+  const facts: [number, string, ViewId, SymbolId, Layer][] = [
+    [c.modules, c.modules === 1 ? 'module' : 'modules', 'modules', 'folder', 'logic'],
+    [c.endpoints, c.endpoints === 1 ? 'endpoint' : 'endpoints', 'api-flow', 'api', 'api'],
+    [c.entities, c.entities === 1 ? 'data entity' : 'data entities', 'er', 'table', 'data'],
+    [c.components, 'pages and components', 'high-level', 'browser', 'ui'],
+    [
+      c.integrations,
+      c.integrations === 1 ? 'external service' : 'external services',
+      'c4-context',
+      'cloud',
+      'external',
+    ],
   ];
   const kinds: [string, string][] = [
     ['framework', 'Frameworks'],
@@ -156,15 +165,18 @@ export function Overview() {
         </p>
       )}
       <ul className="flex flex-wrap border-y border-rule">
-        {facts.map(([n, label, view]) => (
+        {facts.map(([n, label, view, symbol, layer]) => (
           <li key={label} className="flex-1 border-r border-rule last:border-r-0">
             <button
               type="button"
-              className="h-full w-full px-4 py-3 text-left hover:bg-hover"
+              className="flex h-full w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover"
               onClick={() => open(view)}
             >
-              <span className="block text-[26px] font-semibold leading-tight tabular-nums">{n}</span>
-              <span className="text-quiet">{label}</span>
+              <SymbolTile symbol={symbol} color={STYLES.bright.layers[layer]} size={34} />
+              <span>
+                <span className="block text-[24px] font-semibold leading-tight tabular-nums">{n}</span>
+                <span className="text-quiet">{label}</span>
+              </span>
             </button>
           </li>
         ))}
@@ -257,7 +269,6 @@ const ImpactList = ({ title, items }: { title: string; items: ImpactReport['dire
 export function Impact() {
   const { state, act, results, setResults, askAi } = useApp();
   const [base, setBase] = useState('HEAD');
-  const [selected, setSelected] = useState<string>();
   const saveDoc = useSaveDocument();
   const [running, run] = useRun(async () => {
     const impact = await act('impact.run', { base: base.trim() || 'HEAD' });
@@ -306,7 +317,7 @@ export function Impact() {
               </Section>
             )}
             <div className="h-[420px] border border-rule">
-              <DiagramStage request={{ view: 'impact', model: 'project' }} selected={selected} onSelect={setSelected} />
+              <DiagramPreview request={{ view: 'impact', model: 'project' }} />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => void askAi({ task: 'impact' })}>Explain with AI</Button>
@@ -704,10 +715,11 @@ const DOC_VIEWS: ViewId[] = [
   'low-level',
 ];
 export function Documents() {
-  const { state, act, theme, results } = useApp();
+  const { state, act, style, results } = useApp();
   const [picked, setPicked] = useState<ViewId[]>(['high-level', 'c4-container', 'er', 'sequence']);
   const [format, setFormat] = useState<ExportFormat>('pptx');
-  const [as, setAs] = useState<Theme>('light');
+  const [chosen, setAs] = useState<StyleId>();
+  const as = chosen ?? style;
   const [model, setModel] = useState<'project' | 'design'>(state?.project || !state?.design ? 'project' : 'design');
   const [preview, setPreview] = useState<ViewId>('high-level');
   const [working, setWorking] = useState(false);
@@ -779,12 +791,7 @@ export function Documents() {
           </div>
           <div>
             <div className="h-[330px] border border-rule bg-paper">
-              <DiagramStage
-                key={preview + model}
-                request={request(preview)}
-                selected={undefined}
-                onSelect={() => undefined}
-              />
+              <DiagramPreview key={preview + model} request={request(preview)} style={as} />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {state.design && state.project && (
@@ -806,13 +813,16 @@ export function Documents() {
                 <option value="mermaid">Mermaid files</option>
               </Select>
               <Select
-                aria-label="Colours"
+                aria-label="Visual style"
                 value={as}
-                onChange={(e) => setAs(e.target.value as Theme)}
+                onChange={(e) => setAs(e.target.value as StyleId)}
                 disabled={format === 'mermaid'}
               >
-                <option value="light">Light</option>
-                <option value="dark">Dark{theme === 'dark' ? ' (as shown)' : ''}</option>
+                {Object.entries(STYLES).map(([id, s]) => (
+                  <option key={id} value={id}>
+                    {s.label}
+                  </option>
+                ))}
               </Select>
               <Button
                 kind="primary"

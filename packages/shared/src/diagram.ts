@@ -37,6 +37,47 @@ export const VIEW_INFO: Record<ViewId, { title: string; hint: string }> = {
   impact: { title: 'Change impact', hint: 'What your uncommitted changes can reach' },
 };
 
+/** The look of a drawing. Colours and shapes for each live in the visual engine. */
+export const StyleId = z.enum(['bright', 'cloud', 'night', 'cards', 'bold', 'blueprint']);
+export type StyleId = z.infer<typeof StyleId>;
+
+export const SymbolId = z.enum([
+  'users',
+  'browser',
+  'phone',
+  'component',
+  'api',
+  'router',
+  'balancer',
+  'server',
+  'controller',
+  'gear',
+  'function',
+  'shield',
+  'lock',
+  'database',
+  'table',
+  'cache',
+  'queue',
+  'storage',
+  'cloud',
+  'globe',
+  'mail',
+  'bell',
+  'payment',
+  'chart',
+  'search',
+  'ai',
+  'container',
+  'pipeline',
+  'folder',
+  'file',
+  'settings',
+]);
+export type SymbolId = z.infer<typeof SymbolId>;
+/** Written into SVG and PDF output, so nothing but a plain hex value is accepted. */
+export const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
 export const Point = z.object({ x: z.number(), y: z.number() });
 export type Point = z.infer<typeof Point>;
 
@@ -46,6 +87,11 @@ export const DiagramNode = z.object({
   title: z.string(),
   subtitle: z.string().optional(),
   status: FactStatus,
+  symbol: SymbolId,
+  /** Chosen by the user in place of the layer's colour. */
+  color: HexColor.optional(),
+  /** Drawn by the user, not found in the project. */
+  custom: z.boolean().optional(),
   group: z.string().optional(),
   fields: z.array(EntityField).optional(),
   /** Set in impact views. */
@@ -67,6 +113,7 @@ export const DiagramEdge = z.object({
   points: z.array(Point),
   /** Center of the label, chosen by the layout engine to avoid collisions. */
   labelAt: Point.optional(),
+  custom: z.boolean().optional(),
   evidence: Evidence.optional(),
 });
 export type DiagramEdge = z.infer<typeof DiagramEdge>;
@@ -81,8 +128,47 @@ export const DiagramGroup = z.object({
 });
 export type DiagramGroup = z.infer<typeof DiagramGroup>;
 
+const text = z.string().max(200);
+const id = z.string().max(1000);
+const positions = z.record(id, Point).default({});
+/** Everything a user changed about one diagram. The analysis itself is never altered. */
+export const DiagramEdits = z.object({
+  title: text.optional(),
+  /** Icons with a label underneath and cards need different room, so each keeps its own arrangement. */
+  positions,
+  iconPositions: positions,
+  hidden: z.array(id).max(2000).default([]),
+  nodes: z
+    .record(
+      id,
+      z.object({
+        title: text.optional(),
+        subtitle: text.optional(),
+        symbol: SymbolId.optional(),
+        color: HexColor.optional(),
+      }),
+    )
+    .default({}),
+  edges: z.record(id, z.object({ label: text.optional(), hidden: z.boolean().optional() })).default({}),
+  groups: z.record(id, z.object({ title: text })).default({}),
+  added: z
+    .array(z.object({ id: id.startsWith('custom:'), symbol: SymbolId, title: text }))
+    .max(100)
+    .default([]),
+  links: z
+    .array(z.object({ id: id.startsWith('custom:'), from: id, to: id }))
+    .max(300)
+    .default([]),
+});
+export type DiagramEdits = z.infer<typeof DiagramEdits>;
+export const NO_EDITS: DiagramEdits = DiagramEdits.parse({});
+
 export const Diagram = z.object({
   view: ViewId,
+  style: StyleId,
+  /** Symbols with labels underneath, or cards when the drawing is too busy for them. */
+  form: z.enum(['icon', 'card']),
+  edits: DiagramEdits,
   kind: z.enum(['graph', 'sequence']),
   title: z.string(),
   /** Facts for the title block. */
@@ -105,12 +191,6 @@ export const Diagram = z.object({
 });
 export type Diagram = z.infer<typeof Diagram>;
 
-export const LayoutOverride = z.object({
-  positions: z.record(z.string(), Point).default({}),
-  hidden: z.array(z.string()).default([]),
-});
-export type LayoutOverride = z.infer<typeof LayoutOverride>;
-
 export const ViewRequest = z.object({
   view: ViewId,
   model: z.enum(['project', 'design']).default('project'),
@@ -123,5 +203,3 @@ export const viewKey = (r: ViewRequest) => [r.model, r.view, r.workflow ?? '', r
 
 export const ExportFormat = z.enum(['png', 'svg', 'pdf', 'pptx', 'gif', 'mermaid']);
 export type ExportFormat = z.infer<typeof ExportFormat>;
-export const Theme = z.enum(['light', 'dark']);
-export type Theme = z.infer<typeof Theme>;

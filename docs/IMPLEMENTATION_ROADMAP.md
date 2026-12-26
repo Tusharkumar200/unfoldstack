@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Status on 2026-12-26: version 0.1.0 is built and packaged. It is not published.
+Status on 2026-12-26: version 0.2.0 is built and packaged. It is not published.
 
 ## Phases
 
@@ -12,8 +12,8 @@ Status on 2026-12-26: version 0.1.0 is built and packaged. It is not published.
 | 4 AI providers | Seven provider types, keys in SecretStorage, preview before sending, cancel | Built; no live service tried |
 | 5 Core intelligence | Impact, drift, review rules, questions and explanations | Done; the AI parts share phase 4's limit |
 | 6 Onboarding | Start-here report, reading order, document drafts | Done |
-| 7 Visual studio | Twelve diagram types, search, inspector, source links, saved layout, themes | Done |
-| 8 Exports | PNG, SVG, PDF, PPTX, GIF, Mermaid, Markdown, JSON | Done; slides not checked by eye |
+| 7 Visual studio | Twelve diagram types, six visual styles, symbols, editing with undo, search, source links | Done |
+| 8 Exports | PNG, SVG, PDF, PPTX, GIF, Mermaid, Markdown, JSON | Done; slides of the example project checked in PowerPoint |
 | 9 Claude Skill | Skill, references, templates, example, JSON checker | Built; not run inside Claude |
 | 10 Hardening | Security review, packaging, notices, documentation | Done; publishing waits for the owner |
 
@@ -32,7 +32,7 @@ Status on 2026-12-26: version 0.1.0 is built and packaged. It is not published.
 2. Confirm the MIT license and the copyright holder in `LICENSE`.
 3. Add a security contact to `docs/SECURITY.md` and a repository URL to the extension manifest.
 4. Try each AI provider you intend to advertise with a real key: test the connection, ask one question, cancel one request.
-5. Open an exported deck in PowerPoint and look at every slide.
+5. Export a deck from a large project and look at every slide in PowerPoint.
 6. Run the checks below on macOS and Linux.
 7. Install the skill in Claude and use it on a real project.
 

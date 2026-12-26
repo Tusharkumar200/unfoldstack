@@ -17,7 +17,7 @@ import {
 export interface ViewGraph {
   kind: 'graph' | 'sequence';
   title: string;
-  nodes: Omit<DiagramNode, 'x' | 'y' | 'width' | 'height'>[];
+  nodes: Omit<DiagramNode, 'x' | 'y' | 'width' | 'height' | 'symbol'>[];
   edges: (Omit<DiagramEdge, 'points'> & { weight?: number })[];
   groups: { id: string; title: string }[];
   omitted: number;
@@ -37,7 +37,7 @@ const LAYERS: { id: string; title: string; types: NodeType[] }[] = [
   { id: 'layer:data', title: 'Data', types: ['model', 'entity', 'database'] },
   { id: 'layer:external', title: 'External services', types: ['integration', 'infrastructure'] },
 ];
-const layerOf = (t: NodeType) => LAYERS.find((l) => l.types.includes(t));
+const groupFor = (t: NodeType) => LAYERS.find((l) => l.types.includes(t));
 
 const vnode = (n: ArchNode, extra: Partial<VNode> = {}): VNode => ({
   id: n.id,
@@ -126,6 +126,14 @@ export function pickWorkflow(m: ArchitectureModel, req: Pick<ViewRequest, 'view'
 
 export function buildView(m: ArchitectureModel, req: ViewRequest, impact?: ImpactReport): ViewGraph {
   const nodes = new Map(m.nodes.map((n) => [n.id, n]));
+  /** What a module mostly holds, so its symbol and colour say something. */
+  const roleOf = (module: ArchNode): NodeType => {
+    const held = new Map<NodeType, number>();
+    for (const n of m.nodes)
+      if (n.parent === module.id && !['test', 'config', 'source', 'utility', 'module', 'endpoint'].includes(n.type))
+        held.set(n.type, (held.get(n.type) ?? 0) + 1);
+    return [...held].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'module';
+  };
   const g = (partial: Partial<ViewGraph>): ViewGraph => {
     const out = {
       kind: 'graph' as const,
@@ -167,7 +175,7 @@ export function buildView(m: ArchitectureModel, req: ViewRequest, impact?: Impac
           n.type === 'actor'
         )
           continue;
-        const layer = clients.has(n.id) ? LAYERS[0] : layerOf(n.type);
+        const layer = clients.has(n.id) ? LAYERS[0] : groupFor(n.type);
         if (!layer) continue;
         const own =
           n.type === 'database' || n.type === 'integration' || n.type === 'infrastructure' || design || !n.parent;
@@ -352,6 +360,7 @@ export function buildView(m: ArchitectureModel, req: ViewRequest, impact?: Impac
           ...mods.map((n) => {
             const roles = unique(m.nodes.filter((x) => x.parent === n.id && x.type !== 'test').map((x) => x.type));
             return vnode(n, {
+              type: roleOf(n),
               subtitle: n.description ?? roles.slice(0, 3).join(', '),
               ...(n.parent ? { group: n.parent } : {}),
             });
@@ -382,6 +391,7 @@ export function buildView(m: ArchitectureModel, req: ViewRequest, impact?: Impac
       return g({
         nodes: mods.map((n) =>
           vnode(n, {
+            type: roleOf(n),
             subtitle: plural(m.nodes.filter((x) => x.parent === n.id && x.id.startsWith('file:')).length, 'file'),
           }),
         ),

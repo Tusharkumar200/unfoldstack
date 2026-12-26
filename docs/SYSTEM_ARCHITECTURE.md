@@ -46,7 +46,7 @@ flowchart TD
 2. **Parse** (`parse-source.ts`, `parse-schema.ts`): one syntax-only pass per file produces facts: imports, functions, calls, routes, entities. Facts are cached by size and modification time outside the project. `FACTS_VERSION` invalidates the cache.
 3. **Link** (`linker.ts`, `resolve.ts`): resolve imports, path aliases, workspace packages, re-exports, and injected classes, so a call points at a function in a file.
 4. **Build** (`build.ts`): create components and relationships, join router prefixes, apply middleware in order, and trace each endpoint into a workflow.
-5. **View** (`views.ts`): select what one diagram shows. **Layout** (`layout.ts`): ELK places it, and saved positions are applied on top.
+5. **View** (`views.ts`): select what one diagram shows. **Layout** (`layout.ts`): ELK places it, and the user's edits (`edits.ts`) are applied on top. `scene.ts` turns the result into shapes in the chosen style (`theme.ts`, `symbols.ts`). The page and every export draw those same shapes.
 6. **Draw**: React Flow and an SVG sequence view on the page. For exports, `scene.ts` turns a diagram into simple shapes that every format draws, so files match each other.
 
 ## The model
@@ -71,6 +71,6 @@ flowchart TD
 | Data | Place |
 | --- | --- |
 | Cache and last analysis | VS Code's global storage, one folder per project |
-| Diagram positions | VS Code's workspace state |
+| Diagram edits and the chosen style | VS Code's workspace state |
 | API keys | VS Code SecretStorage |
 | Baseline, rules, documents, exports | `.archvision/` in the project, when the user asks |

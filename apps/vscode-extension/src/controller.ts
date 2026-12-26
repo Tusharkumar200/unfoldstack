@@ -7,6 +7,9 @@ import type { FileChange } from '@archvision/architecture-engine/impact';
 import { createExclusions } from '@archvision/project-scanner/discover';
 import {
   ArchitectureModel,
+  DiagramEdits,
+  NO_EDITS,
+  StyleId,
   errorMessage,
   METHODS,
   ProviderId,
@@ -19,7 +22,6 @@ import {
   type DriftReport,
   type HostMessage,
   type ImpactReport,
-  type LayoutOverride,
   type Method,
   type NodeDetail,
   type ParsedParams,
@@ -184,6 +186,7 @@ export class Controller {
     await this.restore();
     const w = this.platform.workspace();
     const c = this.providerConfig();
+    const style = StyleId.safeParse(this.platform.memory.get('style'));
     return {
       workspace: w ? { name: w.name, trusted: w.trusted, git: w.trusted && (await isRepository(w.root)) } : null,
       project: this.summaries.project,
@@ -212,6 +215,7 @@ export class Controller {
       },
       exclusions: this.excludes(),
       outputDir: this.platform.config().outputDirectory || '.archvision',
+      ...(style.success ? { style: style.data } : {}),
     };
   }
   private async setBusy(busy: AppState['busy']) {
@@ -304,8 +308,10 @@ export class Controller {
     await writeFile(target, data);
     return path.relative(this.ws().root, target).split(path.sep).join('/');
   }
-  private layoutFor(request: ViewRequest) {
-    return this.platform.memory.get<LayoutOverride>(`layout:${viewKey(request)}`);
+  /** Checked on the way out too, because an older version may have saved less. */
+  private editsFor(request: ViewRequest): DiagramEdits {
+    const saved = DiagramEdits.safeParse(this.platform.memory.get(`layout:${viewKey(request)}`) ?? {});
+    return saved.success ? saved.data : NO_EDITS;
   }
 
   // ---------- AI ----------
@@ -455,27 +461,30 @@ export class Controller {
       }
       return { ok: true };
     },
-    'view.get': async (r) => {
+    'view.get': async ({ request, style }) => {
       await this.restore();
-      const layout = this.layoutFor(r);
       return this.engine.call('layout', {
-        request: r,
-        ...(layout ? { layout } : {}),
+        request,
+        style,
+        edits: this.editsFor(request),
         ...(this.impact ? { impact: this.impact } : {}),
       });
     },
-    'view.saveLayout': async ({ request, layout }) => {
-      const old = this.layoutFor(request);
-      const clear = !Object.keys(layout.positions).length && !layout.hidden.length;
-      const merged: LayoutOverride = {
-        positions: { ...old?.positions, ...layout.positions },
-        hidden: [...new Set([...(old?.hidden ?? []), ...layout.hidden])],
-      };
-      await this.platform.memory.set(`layout:${viewKey(request)}`, clear ? undefined : merged);
+    'view.saveEdits': async ({ request, edits }) => {
+      await this.platform.memory.set(`layout:${viewKey(request)}`, edits);
+      return { ok: true };
+    },
+    'style.set': async ({ style }) => {
+      await this.platform.memory.set('style', style);
+      await this.pushState();
       return { ok: true };
     },
     'view.mermaid': async (r) => ({
-      text: await this.engine.call('mermaid', { request: r, ...(this.impact ? { impact: this.impact } : {}) }),
+      text: await this.engine.call('mermaid', {
+        request: r,
+        edits: this.editsFor(r),
+        ...(this.impact ? { impact: this.impact } : {}),
+      }),
     }),
     'node.get': async ({ model, id }) => {
       const m = this[model];
@@ -554,7 +563,7 @@ export class Controller {
       await this.scan();
       return this.engine.call('tour', undefined as never);
     },
-    'export.diagram': async ({ requests, format, theme }) => {
+    'export.diagram': async ({ requests, format, style }) => {
       const impact = this.impact ? { impact: this.impact } : {};
       const files: string[] = [];
       const outputs =
@@ -562,16 +571,12 @@ export class Controller {
           ? await Promise.all(
               requests.map(async (r) => ({
                 name: r.view,
-                data: await this.engine.call('mermaid', { request: r, ...impact }),
+                data: await this.engine.call('mermaid', { request: r, edits: this.editsFor(r), ...impact }),
               })),
             )
           : await this.engine.call('export', {
-              items: requests.map((request) => ({
-                request,
-                ...(this.layoutFor(request) ? { layout: this.layoutFor(request)! } : {}),
-              })),
+              items: requests.map((request) => ({ request, style, edits: this.editsFor(request) })),
               format,
-              theme,
               ...impact,
             });
       for (const o of outputs) {

@@ -19,3 +19,8 @@ Newest last. Each entry gives the decision, the reason, and when to look at it a
 15. **Provider addresses are always set explicitly.** The SDKs otherwise read environment variables, and a request could go somewhere other than the previewed destination.
 16. **MIT license.** A default the product owner should confirm before publishing.
 17. **The engine is several files, not one.** Windows antivirus checked a new 7 MB engine for about 15 seconds before its first use. TypeScript, ELK, and the export libraries are now separate files that are checked side by side.
+18. **A style is data, not code.** Each of the six styles is one entry in `theme.ts`, and the page and all exports draw from it. A new style needs no new drawing code unless it needs a new body shape.
+19. **Our own symbols, not vendor logos.** Cloud and database logos are trademarks with their own rules. Generic symbols are also easier to recolour.
+20. **Edits sit on top of the analysis.** They are stored by component id and applied after each scan, so a new scan keeps them and the model stays a record of the code. Added components are marked as added by the user, not found in code.
+21. **Edits are saved whole, not merged.** Undo is then just saving the previous set.
+22. **Icon and card styles keep separate positions.** Their components differ in size, so one arrangement would overlap in the other. Entity diagrams look the same in both and share one.

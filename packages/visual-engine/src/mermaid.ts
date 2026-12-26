@@ -1,4 +1,5 @@
-import type { ArchitectureModel, ImpactReport, ViewRequest } from '@archvision/shared';
+import type { ArchitectureModel, DiagramEdits, ImpactReport, ViewRequest } from '@archvision/shared';
+import { applyEdits } from './edits';
 import { buildView } from './views';
 
 /** Mermaid text is quoted and entity-escaped, so names from source code cannot alter the diagram. */
@@ -10,8 +11,8 @@ const q = (s: string) =>
     .slice(0, 120);
 const word = (s: string) => s.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || '_';
 
-export function toMermaid(m: ArchitectureModel, req: ViewRequest, impact?: ImpactReport): string {
-  const v = buildView(m, req, impact);
+export function toMermaid(m: ArchitectureModel, req: ViewRequest, impact?: ImpactReport, edits?: DiagramEdits): string {
+  const v = applyEdits(buildView(m, req, impact), edits);
   if (v.empty) return `flowchart TB\n  empty["${q(v.empty)}"]`;
   const ids = new Map(v.nodes.map((n, i) => [n.id, `n${i}`]));
   const id = (x: string) => ids.get(x)!;
@@ -52,7 +53,7 @@ export function toMermaid(m: ArchitectureModel, req: ViewRequest, impact?: Impac
     return `[${t}]`;
   };
   const line = (n: (typeof v.nodes)[number], pad: string) => `${pad}${id(n.id)}${shape(n)}`;
-  const guessed = v.nodes.filter((n) => n.status !== 'detected');
+  const guessed = v.nodes.filter((n) => n.status !== 'detected' && !n.custom);
   return [
     `flowchart ${right ? 'LR' : 'TB'}`,
     ...v.groups.flatMap((g, i) => [
@@ -63,7 +64,7 @@ export function toMermaid(m: ArchitectureModel, req: ViewRequest, impact?: Impac
     ...v.nodes.filter((n) => !n.group || !v.groups.some((g) => g.id === n.group)).map((n) => line(n, '  ')),
     ...v.edges.map(
       (e) =>
-        `  ${id(e.from)} ${e.status === 'detected' ? '-->' : '-.->'}${e.label ? `|"${q(e.label)}"|` : ''} ${id(e.to)}`,
+        `  ${id(e.from)} ${e.status === 'detected' || e.custom ? '-->' : '-.->'}${e.label ? `|"${q(e.label)}"|` : ''} ${id(e.to)}`,
     ),
     ...(guessed.length
       ? ['  classDef unproven stroke-dasharray: 5 4', `  class ${guessed.map((n) => id(n.id)).join(',')} unproven`]

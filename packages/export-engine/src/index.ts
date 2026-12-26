@@ -2,8 +2,8 @@ import PDFDocument from 'pdfkit';
 import PptxModule from 'pptxgenjs';
 import * as gifenc from 'gifenc';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import type { ArchitectureModel, Diagram, Theme } from '@archvision/shared';
-import { arrowHead, buildScene, PALETTES, roundedPath, toSvg, type Scene } from '@archvision/visual-engine';
+import type { ArchitectureModel, Diagram, StyleId } from '@archvision/shared';
+import { arrowHead, buildScene, GRID, roundedPath, STYLES, toSvg, type Scene } from '@archvision/visual-engine';
 
 /** Binary assets, loaded by the host. Bundling the font keeps every export identical across machines. */
 export interface ExportAssets {
@@ -29,19 +29,17 @@ function render(scene: Scene, assets: ExportAssets, scale: number) {
   return image;
 }
 
-export function exportSvg(d: Diagram, theme: Theme, assets: ExportAssets): Uint8Array {
+export function exportSvg(d: Diagram, assets: ExportAssets): Uint8Array {
   // Embedding the font keeps text inside its boxes in browsers that lack Plex.
   const face = (w: number, b: Uint8Array) =>
     `@font-face{font-family:'IBM Plex Sans';font-weight:${w};src:url(data:font/ttf;base64,${Buffer.from(b).toString('base64')})}`;
-  return Buffer.from(
-    toSvg(buildScene(d, theme), { fontCss: face(400, assets.fontRegular) + face(600, assets.fontBold) }),
-  );
+  return Buffer.from(toSvg(buildScene(d), { fontCss: face(400, assets.fontRegular) + face(600, assets.fontBold) }));
 }
 
 const MAX_PIXELS = 40_000_000;
-export async function exportPng(d: Diagram, theme: Theme, assets: ExportAssets): Promise<Uint8Array> {
+export async function exportPng(d: Diagram, assets: ExportAssets): Promise<Uint8Array> {
   await ready(assets);
-  const scene = buildScene(d, theme);
+  const scene = buildScene(d);
   const scale = Math.min(2, Math.sqrt(MAX_PIXELS / (scene.width * scene.height)));
   const image = render(scene, assets, scale);
   const png = image.asPng();
@@ -49,12 +47,7 @@ export async function exportPng(d: Diagram, theme: Theme, assets: ExportAssets):
   return png;
 }
 
-export async function exportPdf(
-  diagrams: Diagram[],
-  theme: Theme,
-  assets: ExportAssets,
-  title: string,
-): Promise<Uint8Array> {
+export async function exportPdf(diagrams: Diagram[], assets: ExportAssets, title: string): Promise<Uint8Array> {
   // Passing a font up front stops PDFKit from looking for its built-in metric files on disk.
   const doc = new PDFDocument({
     autoFirstPage: false,
@@ -70,13 +63,20 @@ export async function exportPdf(
   doc.registerFont('regular', Buffer.from(assets.fontRegular));
   doc.registerFont('bold', Buffer.from(assets.fontBold));
   for (const d of diagrams) {
-    const scene = buildScene(d, theme);
+    const scene = buildScene(d);
     // PDF viewers reject pages over 14400 units.
     const k = Math.min(1, 14000 / Math.max(scene.width, scene.height));
     doc.addPage({ size: [scene.width * k, scene.height * k], margin: 0 });
     doc.outline.addItem(d.title);
     doc.scale(k);
     doc.rect(0, 0, scene.width, scene.height).fill(scene.background);
+    if (scene.grid) {
+      doc.lineWidth(1).strokeColor(scene.grid);
+      for (let x = 0; x < scene.width; x += GRID) doc.moveTo(x, 0).lineTo(x, scene.height);
+      for (let y = 0; y < scene.height; y += GRID) doc.moveTo(0, y).lineTo(scene.width, y);
+      doc.stroke();
+    }
+    doc.lineCap('round').lineJoin('round');
     for (const s of scene.shapes) {
       doc.undash();
       if ('dash' in s && s.dash) doc.dash(s.dash[0]!, { space: s.dash[1]! });
@@ -94,7 +94,13 @@ export async function exportPdf(
             .undash()
             .polygon(...arrowHead(s.points).map((p) => [p.x, p.y] as [number, number]))
             .fill(s.stroke);
-      } else if (s.kind === 'circle') doc.circle(s.x, s.y, s.r).fill(s.fill);
+      } else if (s.kind === 'path') {
+        doc.path(s.d);
+        if (s.stroke) doc.lineWidth(s.width ?? 1);
+        if (s.fill && s.stroke) doc.fillAndStroke(s.fill, s.stroke);
+        else if (s.fill) doc.fill(s.fill);
+        else doc.stroke(s.stroke!);
+      } else if (s.kind === 'marker') doc.circle(s.x, s.y, s.r).fill(s.fill);
       else {
         doc
           .font(s.bold ? 'bold' : 'regular')
@@ -115,6 +121,27 @@ export async function exportPdf(
   return done;
 }
 
+type SlidePoint = NonNullable<PptxModule.ShapeProps['points']>[number];
+/** Turns path data into an editable PowerPoint freeform. Its points are relative to its own box. */
+function outline(d: string, k: number) {
+  const commands = [...d.matchAll(/([MLCZ])([^MLCZ]*)/g)].map(
+    ([, c, rest]) => [c!, (rest!.match(/-?[\d.]+/g) ?? []).map((n) => Number(n) * k)] as const,
+  );
+  const all = commands.flatMap(([, n]) => n);
+  const xs = all.filter((_, i) => i % 2 === 0);
+  const ys = all.filter((_, i) => i % 2 === 1);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  const points = commands.map(([c, n]): SlidePoint => {
+    if (c === 'Z') return { close: true };
+    const end = { x: n.at(-2)! - x, y: n.at(-1)! - y };
+    if (c === 'M') return { ...end, moveTo: true };
+    if (c === 'L') return end;
+    return { ...end, curve: { type: 'cubic', x1: n[0]! - x, y1: n[1]! - y, x2: n[2]! - x, y2: n[3]! - y } };
+  });
+  // A perfectly straight line still needs a box with some area.
+  return { points, x, y, w: Math.max(0.001, Math.max(...xs) - x), h: Math.max(0.001, Math.max(...ys) - y) };
+}
 const hex = (c: string) => c.replace('#', '');
 // Bundlers disagree about the default export of this CommonJS package.
 const Pptx = ((PptxModule as unknown as { default?: typeof PptxModule }).default ?? PptxModule) as typeof PptxModule;
@@ -122,11 +149,11 @@ const Pptx = ((PptxModule as unknown as { default?: typeof PptxModule }).default
 export async function exportPptx(
   model: ArchitectureModel,
   diagrams: Diagram[],
-  theme: Theme,
+  style: StyleId,
   assets: ExportAssets,
 ): Promise<Uint8Array> {
   await ready(assets);
-  const p = PALETTES[theme];
+  const p = STYLES[style];
   const pptx = new Pptx();
   const W = 13.333;
   const H = 7.5;
@@ -221,16 +248,15 @@ export async function exportPptx(
 
   for (const d of diagrams) {
     const slide = blank();
-    slide.addText(d.title, { ...text, x: 0.5, y: 0.3, w: 12.3, h: 0.45, fontSize: 24, bold: true, fit: 'shrink' });
-    const scene = buildScene(d, theme);
-    const box = { x: 0.3, y: 0.85, w: W - 0.6, h: H - 1.05 };
+    const scene = buildScene(d);
+    const box = { x: 0.15, y: 0.15, w: W - 0.3, h: H - 0.3 };
     const k = Math.min(box.w / scene.width, box.h / scene.height, 1 / 72);
     const ox = box.x + (box.w - scene.width * k) / 2;
     const oy = box.y + (box.h - scene.height * k) / 2;
     const pt = k * 72;
     // Native shapes stay editable. Past this size they are unreadable on a slide and slow to open.
     if (d.nodes.length > 60) {
-      const png = await exportPng(d, theme, assets);
+      const png = await exportPng(d, assets);
       slide.addImage({
         data: `image/png;base64,${Buffer.from(png).toString('base64')}`,
         x: ox,
@@ -272,7 +298,18 @@ export async function exportPptx(
             },
           });
         });
-      else if (s.kind === 'text') {
+      else if (s.kind === 'path') {
+        const { points, ...at } = outline(s.d, k);
+        slide.addShape('custGeom' as never, {
+          x: ox + at.x,
+          y: oy + at.y,
+          w: at.w,
+          h: at.h,
+          points,
+          ...(s.fill ? { fill: { color: hex(s.fill) } } : {}),
+          ...(s.stroke ? { line: { color: hex(s.stroke), width: Math.max(0.25, (s.width ?? 1) * pt) } } : {}),
+        });
+      } else if (s.kind === 'text') {
         const w = s.width * k * 1.15 + 0.02;
         const x = s.align === 'center' ? s.x * k - w / 2 : s.align === 'right' ? s.x * k - w : s.x * k;
         slide.addText(s.text, {
@@ -295,18 +332,18 @@ export async function exportPptx(
 }
 
 /** Animates a request travelling through the system, one real call per step. */
-export async function exportGif(d: Diagram, theme: Theme, assets: ExportAssets): Promise<Uint8Array> {
+export async function exportGif(d: Diagram, assets: ExportAssets): Promise<Uint8Array> {
   if (!d.edges.length) throw new Error('This view has no steps to animate.');
   await ready(assets);
-  const still = buildScene(d, theme);
+  const still = buildScene(d);
   const scale = Math.min(1.25, 1200 / still.width, Math.sqrt(1_400_000 / (still.width * still.height)));
   const FRAMES = 4;
   const gif = gifenc.GIFEncoder();
   let palette: [number, number, number][] | undefined;
   /** Renders once per step. The marker is drawn onto copies, because a full render per frame takes minutes. */
   const draw = (step: number | undefined) => {
-    const scene = buildScene(d, theme, step);
-    const marker = scene.shapes.find((x) => x.kind === 'circle');
+    const scene = buildScene(d, step);
+    const marker = scene.shapes.find((x) => x.kind === 'marker');
     const image = render({ ...scene, shapes: scene.shapes.filter((x) => x !== marker) }, assets, scale);
     const { pixels, width, height } = image;
     palette ??= gifenc.quantize(pixels, 128);
@@ -320,11 +357,11 @@ export async function exportGif(d: Diagram, theme: Theme, assets: ExportAssets):
   // The first step already shows every colour, so its palette serves the whole animation.
   for (let e = 0; e < d.edges.length; e++) {
     const base = draw(e + 0.5);
-    const color = base.marker?.kind === 'circle' ? nearest(palette!, base.marker.fill) : 0;
+    const color = base.marker?.kind === 'marker' ? nearest(palette!, base.marker.fill) : 0;
     for (let i = 0; i < FRAMES; i++) {
       const index = base.index.slice();
-      const dot = buildScene(d, theme, e + (i + 0.5) / FRAMES).shapes.find((x) => x.kind === 'circle');
-      if (dot?.kind === 'circle')
+      const dot = buildScene(d, e + (i + 0.5) / FRAMES).shapes.find((x) => x.kind === 'marker');
+      if (dot?.kind === 'marker')
         disc(index, base.width, base.height, dot.x * scale, dot.y * scale, dot.r * scale, color);
       write({ ...base, index }, i === FRAMES - 1 ? 320 : 110);
     }
