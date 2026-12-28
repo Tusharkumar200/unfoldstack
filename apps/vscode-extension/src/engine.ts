@@ -22,6 +22,8 @@ import { scanProject, type ProjectScan, type ScanCache } from '@archvision/proje
 import type { ExportAssets } from '@archvision/export-engine';
 import type {
   ArchitectureModel,
+  Board,
+  BoardFormat,
   Diagram,
   DiagramEdits,
   DesignBrief,
@@ -36,7 +38,7 @@ import type {
   ViewRequest,
 } from '@archvision/shared';
 import { errorMessage, VIEW_INFO } from '@archvision/shared';
-import { layoutView, toMermaid } from '@archvision/visual-engine';
+import { arrangeBoard, boardScene, layoutView, toMermaid } from '@archvision/visual-engine';
 import type * as Exports from './exports';
 
 export interface ScanParams {
@@ -150,6 +152,17 @@ const ops = {
     }
     if (!out.length) throw new Error('Animated export works on request sequences, because they have an order to play.');
     return out;
+  },
+  arrange: (p: { board: Board; parents?: Record<string, string> | undefined }) => arrangeBoard(p.board, p.parents),
+  async exportBoard(p: { board: Board; format: BoardFormat }): Promise<Uint8Array> {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on demand from its own bundle
+    const { scenePdf, scenePng, scenePptx, sceneSvg } = require('./exports.js') as typeof Exports;
+    const a = await loadAssets();
+    const scene = boardScene(p.board);
+    if (p.format === 'svg') return sceneSvg(scene, a);
+    if (p.format === 'png') return scenePng(scene, a);
+    const page = { title: p.board.name, scene };
+    return p.format === 'pdf' ? scenePdf([page], a, p.board.name) : scenePptx(page, a);
   },
   async impact(p: { changes: FileChange[]; base: string }): Promise<ImpactReport> {
     const facts = new Map(scan?.files.map((f) => [f.path, f.functions]));

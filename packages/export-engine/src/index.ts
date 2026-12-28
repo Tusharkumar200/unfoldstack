@@ -29,17 +29,18 @@ function render(scene: Scene, assets: ExportAssets, scale: number) {
   return image;
 }
 
-export function exportSvg(d: Diagram, assets: ExportAssets): Uint8Array {
+export const exportSvg = (d: Diagram, assets: ExportAssets) => sceneSvg(buildScene(d), assets);
+export function sceneSvg(scene: Scene, assets: ExportAssets): Uint8Array {
   // Embedding the font keeps text inside its boxes in browsers that lack Plex.
   const face = (w: number, b: Uint8Array) =>
     `@font-face{font-family:'IBM Plex Sans';font-weight:${w};src:url(data:font/ttf;base64,${Buffer.from(b).toString('base64')})}`;
-  return Buffer.from(toSvg(buildScene(d), { fontCss: face(400, assets.fontRegular) + face(600, assets.fontBold) }));
+  return Buffer.from(toSvg(scene, { fontCss: face(400, assets.fontRegular) + face(600, assets.fontBold) }));
 }
 
 const MAX_PIXELS = 40_000_000;
-export async function exportPng(d: Diagram, assets: ExportAssets): Promise<Uint8Array> {
+export const exportPng = (d: Diagram, assets: ExportAssets) => scenePng(buildScene(d), assets);
+export async function scenePng(scene: Scene, assets: ExportAssets): Promise<Uint8Array> {
   await ready(assets);
-  const scene = buildScene(d);
   const scale = Math.min(2, Math.sqrt(MAX_PIXELS / (scene.width * scene.height)));
   const image = render(scene, assets, scale);
   const png = image.asPng();
@@ -47,7 +48,17 @@ export async function exportPng(d: Diagram, assets: ExportAssets): Promise<Uint8
   return png;
 }
 
-export async function exportPdf(diagrams: Diagram[], assets: ExportAssets, title: string): Promise<Uint8Array> {
+export const exportPdf = (diagrams: Diagram[], assets: ExportAssets, title: string) =>
+  scenePdf(
+    diagrams.map((d) => ({ title: d.title, scene: buildScene(d) })),
+    assets,
+    title,
+  );
+export interface Drawing {
+  title: string;
+  scene: Scene;
+}
+export async function scenePdf(drawings: Drawing[], assets: ExportAssets, title: string): Promise<Uint8Array> {
   // Passing a font up front stops PDFKit from looking for its built-in metric files on disk.
   const doc = new PDFDocument({
     autoFirstPage: false,
@@ -62,12 +73,11 @@ export async function exportPdf(diagrams: Diagram[], assets: ExportAssets, title
   });
   doc.registerFont('regular', Buffer.from(assets.fontRegular));
   doc.registerFont('bold', Buffer.from(assets.fontBold));
-  for (const d of diagrams) {
-    const scene = buildScene(d);
+  for (const { title: name, scene } of drawings) {
     // PDF viewers reject pages over 14400 units.
     const k = Math.min(1, 14000 / Math.max(scene.width, scene.height));
     doc.addPage({ size: [scene.width * k, scene.height * k], margin: 0 });
-    doc.outline.addItem(d.title);
+    doc.outline.addItem(name);
     doc.scale(k);
     doc.rect(0, 0, scene.width, scene.height).fill(scene.background);
     if (scene.grid) {
@@ -146,6 +156,92 @@ const hex = (c: string) => c.replace('#', '');
 // Bundlers disagree about the default export of this CommonJS package.
 const Pptx = ((PptxModule as unknown as { default?: typeof PptxModule }).default ?? PptxModule) as typeof PptxModule;
 
+type Slide = ReturnType<InstanceType<typeof PptxModule>['addSlide']>;
+const FONT = 'IBM Plex Sans';
+const [W, H] = [13.333, 7.5];
+/** Fills a slide with one drawing. */
+async function drawSlide(slide: Slide, { title, scene }: Drawing, large: boolean, assets: ExportAssets) {
+  const text = { fontFace: FONT, margin: 0 } as const;
+  const box = { x: 0.15, y: 0.15, w: W - 0.3, h: H - 0.3 };
+  const k = Math.min(box.w / scene.width, box.h / scene.height, 1 / 72);
+  const ox = box.x + (box.w - scene.width * k) / 2;
+  const oy = box.y + (box.h - scene.height * k) / 2;
+  const pt = k * 72;
+  // Native shapes stay editable. Past this size they are unreadable on a slide and slow to open.
+  if (large) {
+    const png = await scenePng(scene, assets);
+    slide.addImage({
+      data: `image/png;base64,${Buffer.from(png).toString('base64')}`,
+      x: ox,
+      y: oy,
+      w: scene.width * k,
+      h: scene.height * k,
+      altText: title,
+    });
+    return;
+  }
+  for (const s of scene.shapes) {
+    const dashType = 'dash' in s && s.dash ? (s.dash[0]! > 3 ? 'dash' : 'sysDot') : 'solid';
+    if (s.kind === 'rect')
+      slide.addShape(s.r ? 'roundRect' : 'rect', {
+        x: ox + s.x * k,
+        y: oy + s.y * k,
+        w: s.w * k,
+        h: s.h * k,
+        ...(s.r ? { rectRadius: Math.min(s.r, s.h / 2) * k } : {}),
+        ...(s.fill ? { fill: { color: hex(s.fill) } } : {}),
+        ...(s.stroke ? { line: { color: hex(s.stroke), width: Math.max(0.25, (s.width ?? 1) * pt), dashType } } : {}),
+      });
+    else if (s.kind === 'line')
+      s.points.slice(1).forEach((b, i) => {
+        const a = s.points[i]!;
+        const last = i === s.points.length - 2;
+        slide.addShape('line', {
+          x: ox + Math.min(a.x, b.x) * k,
+          y: oy + Math.min(a.y, b.y) * k,
+          w: Math.abs(b.x - a.x) * k,
+          h: Math.abs(b.y - a.y) * k,
+          flipH: b.x < a.x,
+          flipV: b.y < a.y,
+          line: {
+            color: hex(s.stroke),
+            width: Math.max(0.25, s.width * pt),
+            dashType,
+            ...(s.arrow && last ? { endArrowType: 'triangle' as const } : {}),
+          },
+        });
+      });
+    else if (s.kind === 'path') {
+      const { points, ...at } = outline(s.d, k);
+      slide.addShape('custGeom' as never, {
+        x: ox + at.x,
+        y: oy + at.y,
+        w: at.w,
+        h: at.h,
+        points,
+        ...(s.fill ? { fill: { color: hex(s.fill) } } : {}),
+        ...(s.stroke ? { line: { color: hex(s.stroke), width: Math.max(0.25, (s.width ?? 1) * pt) } } : {}),
+      });
+    } else if (s.kind === 'text') {
+      const w = s.width * k * 1.15 + 0.02;
+      const x = s.align === 'center' ? s.x * k - w / 2 : s.align === 'right' ? s.x * k - w : s.x * k;
+      slide.addText(s.text, {
+        ...text,
+        x: ox + x,
+        y: oy + (s.y - s.size * 1.05) * k,
+        w,
+        h: s.size * 1.35 * k,
+        fontSize: Math.max(1, Math.round(s.size * pt * 10) / 10),
+        color: hex(s.color),
+        bold: !!s.bold,
+        align: s.align ?? 'left',
+        valign: 'middle',
+        wrap: false,
+      });
+    }
+  }
+}
+
 export async function exportPptx(
   model: ArchitectureModel,
   diagrams: Diagram[],
@@ -155,9 +251,7 @@ export async function exportPptx(
   await ready(assets);
   const p = STYLES[style];
   const pptx = new Pptx();
-  const W = 13.333;
-  const H = 7.5;
-  const font = 'IBM Plex Sans';
+  const font = FONT;
   pptx.defineLayout({ name: 'WIDE', width: W, height: H });
   pptx.layout = 'WIDE';
   pptx.title = `${model.name} architecture`;
@@ -246,88 +340,20 @@ export async function exportPptx(
     y += 0.95;
   }
 
-  for (const d of diagrams) {
-    const slide = blank();
-    const scene = buildScene(d);
-    const box = { x: 0.15, y: 0.15, w: W - 0.3, h: H - 0.3 };
-    const k = Math.min(box.w / scene.width, box.h / scene.height, 1 / 72);
-    const ox = box.x + (box.w - scene.width * k) / 2;
-    const oy = box.y + (box.h - scene.height * k) / 2;
-    const pt = k * 72;
-    // Native shapes stay editable. Past this size they are unreadable on a slide and slow to open.
-    if (d.nodes.length > 60) {
-      const png = await exportPng(d, assets);
-      slide.addImage({
-        data: `image/png;base64,${Buffer.from(png).toString('base64')}`,
-        x: ox,
-        y: oy,
-        w: scene.width * k,
-        h: scene.height * k,
-        altText: d.title,
-      });
-      continue;
-    }
-    for (const s of scene.shapes) {
-      const dashType = 'dash' in s && s.dash ? (s.dash[0]! > 3 ? 'dash' : 'sysDot') : 'solid';
-      if (s.kind === 'rect')
-        slide.addShape(s.r ? 'roundRect' : 'rect', {
-          x: ox + s.x * k,
-          y: oy + s.y * k,
-          w: s.w * k,
-          h: s.h * k,
-          ...(s.r ? { rectRadius: Math.min(s.r, s.h / 2) * k } : {}),
-          ...(s.fill ? { fill: { color: hex(s.fill) } } : {}),
-          ...(s.stroke ? { line: { color: hex(s.stroke), width: Math.max(0.25, (s.width ?? 1) * pt), dashType } } : {}),
-        });
-      else if (s.kind === 'line')
-        s.points.slice(1).forEach((b, i) => {
-          const a = s.points[i]!;
-          const last = i === s.points.length - 2;
-          slide.addShape('line', {
-            x: ox + Math.min(a.x, b.x) * k,
-            y: oy + Math.min(a.y, b.y) * k,
-            w: Math.abs(b.x - a.x) * k,
-            h: Math.abs(b.y - a.y) * k,
-            flipH: b.x < a.x,
-            flipV: b.y < a.y,
-            line: {
-              color: hex(s.stroke),
-              width: Math.max(0.25, s.width * pt),
-              dashType,
-              ...(s.arrow && last ? { endArrowType: 'triangle' as const } : {}),
-            },
-          });
-        });
-      else if (s.kind === 'path') {
-        const { points, ...at } = outline(s.d, k);
-        slide.addShape('custGeom' as never, {
-          x: ox + at.x,
-          y: oy + at.y,
-          w: at.w,
-          h: at.h,
-          points,
-          ...(s.fill ? { fill: { color: hex(s.fill) } } : {}),
-          ...(s.stroke ? { line: { color: hex(s.stroke), width: Math.max(0.25, (s.width ?? 1) * pt) } } : {}),
-        });
-      } else if (s.kind === 'text') {
-        const w = s.width * k * 1.15 + 0.02;
-        const x = s.align === 'center' ? s.x * k - w / 2 : s.align === 'right' ? s.x * k - w : s.x * k;
-        slide.addText(s.text, {
-          ...text,
-          x: ox + x,
-          y: oy + (s.y - s.size * 1.05) * k,
-          w,
-          h: s.size * 1.35 * k,
-          fontSize: Math.max(1, Math.round(s.size * pt * 10) / 10),
-          color: hex(s.color),
-          bold: !!s.bold,
-          align: s.align ?? 'left',
-          valign: 'middle',
-          wrap: false,
-        });
-      }
-    }
-  }
+  for (const d of diagrams)
+    await drawSlide(blank(), { title: d.title, scene: buildScene(d) }, d.nodes.length > 60, assets);
+  return (await pptx.write({ outputType: 'nodebuffer' })) as Uint8Array;
+}
+/** A single slide holding a drawing, in shapes that can still be edited. */
+export async function scenePptx(d: Drawing, assets: ExportAssets): Promise<Uint8Array> {
+  const pptx = new Pptx();
+  pptx.defineLayout({ name: 'WIDE', width: W, height: H });
+  pptx.layout = 'WIDE';
+  pptx.title = d.title;
+  pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
+  const slide = pptx.addSlide();
+  slide.background = { color: hex(d.scene.background) };
+  await drawSlide(slide, d, d.scene.shapes.length > 900, assets);
   return (await pptx.write({ outputType: 'nodebuffer' })) as Uint8Array;
 }
 

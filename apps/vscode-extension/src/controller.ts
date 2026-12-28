@@ -7,6 +7,7 @@ import type { FileChange } from '@archvision/architecture-engine/impact';
 import { createExclusions } from '@archvision/project-scanner/discover';
 import {
   ArchitectureModel,
+  Board,
   DiagramEdits,
   NO_EDITS,
   StyleId,
@@ -314,6 +315,18 @@ export class Controller {
     return saved.success ? saved.data : NO_EDITS;
   }
 
+  // ---------- Boards ----------
+  private boards(): { id: string; name: string }[] {
+    return this.platform.memory.get<{ id: string; name: string }[]>('boards') ?? [];
+  }
+  /** One at a time, because each save reads the list before writing it. */
+  private saving: Promise<unknown> = Promise.resolve();
+  private inTurn<T>(f: () => Promise<T>): Promise<T> {
+    const next = this.saving.then(f);
+    this.saving = next.catch(() => undefined);
+    return next;
+  }
+
   // ---------- AI ----------
   private async fingerprint() {
     const c = this.providerConfig();
@@ -407,6 +420,16 @@ export class Controller {
           message: `${findings.length} AI finding${findings.length === 1 ? '' : 's'} added.${rejected ? ` Discarded ${rejected} without a valid source location.` : ''}`,
           review: this.review,
         };
+      };
+    } else if (p.task === 'sketch') {
+      if (!p.idea?.trim()) throw new Error('Describe what to draw first.');
+      schema = ai.SketchReply;
+      prompt = ai.sketchPrompt(p.idea);
+      run = async (signal, onProgress) => {
+        const reply = await ai.generate(config, { ...prompt, schema: ai.SketchReply, signal, onProgress });
+        const sketch = ai.acceptSketch(reply);
+        if (!sketch.items.length) throw new Error('The reply had nothing to draw. Add more detail and try again.');
+        return { message: 'Drew your description. Check it before you share it.', sketch };
       };
     } else {
       if (!p.idea?.trim()) throw new Error('Describe your idea first.');
@@ -604,6 +627,47 @@ export class Controller {
         [report ? 'reports' : 'documentation', `${document}.${document === 'model' ? 'json' : 'md'}`],
         text,
       );
+      return { files: saved ? [saved] : [] };
+    },
+    'board.list': async () => this.boards(),
+    'board.get': async ({ id }) => {
+      const saved = this.platform.memory.get(`board:${id}`);
+      if (!saved) throw new Error('That drawing no longer exists.');
+      return Board.parse(saved);
+    },
+    'board.save': ({ board }) =>
+      this.inTurn(async () => {
+        await this.platform.memory.set(`board:${board.id}`, board);
+        const list = this.boards();
+        const entry = { id: board.id, name: board.name };
+        const i = list.findIndex((b) => b.id === board.id);
+        if (list[i]?.name !== board.name)
+          await this.platform.memory.set('boards', i < 0 ? [...list, entry] : list.with(i, entry));
+        return { ok: true as const };
+      }),
+    'board.delete': ({ id }) =>
+      this.inTurn(async () => {
+        const name = this.boards().find((b) => b.id === id)?.name ?? 'this drawing';
+        if (!(await this.platform.confirm(`Delete "${name}"?`, 'This cannot be undone.', 'Delete drawing')))
+          return { deleted: false };
+        await this.platform.memory.set(
+          'boards',
+          this.boards().filter((b) => b.id !== id),
+        );
+        await this.platform.memory.set(`board:${id}`, undefined);
+        return { deleted: true };
+      }),
+    'board.arrange': (p) => this.engine.call('arrange', p),
+    'board.export': async ({ board, format }) => {
+      if (!board.shapes.length && !board.links.length) throw new Error('Draw something first.');
+      this.ws(); // Fails before the slow part when there is no folder to save into.
+      const data = await this.engine.call('exportBoard', { board, format });
+      const name = board.name
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '')
+        .toLowerCase()
+        .slice(0, 60);
+      const saved = await this.save(['drawings', `${name || 'drawing'}.${format}`], data);
       return { files: saved ? [saved] : [] };
     },
     'files.reveal': async ({ file }) => {

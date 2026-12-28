@@ -58,10 +58,24 @@ const ai = createServer((req, res) => {
         .setHeader('content-type', 'application/json')
         .end(JSON.stringify({ object: 'list', data: [{ id: 'local-model', object: 'model' }] }));
     received.push(JSON.parse(body));
-    const content = JSON.stringify({
-      narrative: 'Reply from the local test server.',
-      checks: ['Place an order and confirm the stock count drops.'],
-    });
+    const content = JSON.stringify(
+      body.includes('<description>')
+        ? {
+            items: [
+              { name: 'Rider', kind: 'person', technology: '', description: '', group: '' },
+              { name: 'Taxi app', kind: 'box', technology: 'Kotlin', description: 'Books rides', group: '' },
+              { name: 'Rides', kind: 'database', technology: '', description: '', group: '' },
+            ],
+            links: [
+              { from: 'Rider', to: 'Taxi app', label: 'Books with', technology: '', both: false },
+              { from: 'Taxi app', to: 'Rides', label: 'Saves to', technology: 'SQL', both: false },
+            ],
+          }
+        : {
+            narrative: 'Reply from the local test server.',
+            checks: ['Place an order and confirm the stock count drops.'],
+          },
+    );
     res.setHeader('content-type', 'text/event-stream');
     res.write(
       `data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', created: 1, model: 'local-model', choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }] })}\n\n`,
@@ -362,6 +376,158 @@ await step('exports from the toolbar', async () => {
     'clipboard does not hold a flowchart',
   );
 });
+const board = () => controller.call('board.list', {}).then((l) => controller.call('board.get', { id: l.at(-1).id }));
+const stage = page.getByRole('application', { name: 'Drawing' });
+const tool = (n) => page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: n, exact: true });
+const settled = () => page.waitForTimeout(450); // Past the delayed save.
+const spot = async (fx, fy) => {
+  const b = await stage.boundingBox();
+  return [b.x + b.width * fx, b.y + b.height * fy];
+};
+await step('draw: shapes, typing on the page, an arrow and its label', async () => {
+  await nav('Draw');
+  await button('Write it as text').waitFor();
+  await shot('20-draw-start');
+  await tool('Box').click();
+  await page.mouse.click(...(await spot(0.3, 0.45)));
+  await page.keyboard.type('Web app\n[React]\nShows the shop');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('d');
+  await page.mouse.click(...(await spot(0.65, 0.45)));
+  await page.keyboard.type('Orders');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('a');
+  const [from, to] = [await spot(0.3, 0.45), await spot(0.65, 0.45)];
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Saves to');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.mouse.dblclick(...(await spot(0.3, 0.8)));
+  await page.keyboard.type('Drawn by hand');
+  await shot('21-draw-typing');
+  await page.keyboard.press('Escape');
+  await settled();
+  const b = await board();
+  expect(
+    b.shapes.map((s) => s.text).join('|') === 'Web app\n[React]\nShows the shop|Orders|Drawn by hand',
+    JSON.stringify(b.shapes),
+  );
+  expect(b.links.length === 1 && b.links[0].text === 'Saves to', JSON.stringify(b.links));
+  expect(b.links[0].from === b.shapes[0].id && b.links[0].to === b.shapes[1].id, 'the arrow is not attached');
+});
+await step('draw: move with its arrow, grow by a dot, undo', async () => {
+  const [x, y] = await spot(0.65, 0.45);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 90, { steps: 6 });
+  await page.mouse.up();
+  await shot('22-draw-selected');
+  await page.locator('[data-grip="dot:2"]').click();
+  await page.keyboard.type('Backup');
+  await page.keyboard.press('Escape');
+  await settled();
+  let b = await board();
+  expect(b.shapes.length === 4 && b.links.length === 2, `${b.shapes.length} shapes, ${b.links.length} arrows`);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await settled();
+  b = await board();
+  expect(
+    b.shapes.length === 3 && b.links.length === 1 && Math.abs(b.shapes[1].x + 84 - (b.shapes[0].x + 88)) > 100,
+    'undo',
+  );
+});
+await step('draw: pen, delete, and colour', async () => {
+  await tool('Pen').click();
+  const [x, y] = await spot(0.45, 0.75);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i < 20; i++) await page.mouse.move(x + i * 6, y + Math.sin(i / 2) * 18);
+  await page.mouse.up();
+  await tool('Select').click();
+  await page.mouse.click(x, y);
+  await page.getByRole('complementary', { name: 'Appearance' }).getByRole('button', { name: 'Red' }).click();
+  await settled();
+  expect((await board()).shapes.at(-1).color === '#C93A52', 'the stroke kept its colour');
+  await page.keyboard.press('Delete');
+  await settled();
+  expect((await board()).shapes.length === 3, 'the stroke was not deleted');
+});
+await step('draw: text and picture follow each other, without disturbing a manual layout', async () => {
+  const before = (await board()).shapes[0];
+  await button('Write as text').click();
+  const text = page.getByLabel('Diagram text');
+  expect((await text.inputValue()).startsWith('Web app [React]: Shows the shop'), await text.inputValue());
+  await text.focus();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\nShopper -> Web app: Browses', { delay: 15 });
+  await page.waitForTimeout(700);
+  await shot('23-draw-text');
+  await settled();
+  const b = await board();
+  expect(b.shapes.length === 4 && b.links.length === 2, JSON.stringify(b.shapes.map((s) => s.text)));
+  expect(
+    b.shapes.some((s) => s.kind === 'person' && s.text === 'Shopper'),
+    'no person was drawn',
+  );
+  const after = b.shapes.find((s) => s.id === before.id);
+  expect(after.x === before.x && after.y === before.y, 'a hand-placed shape moved');
+});
+await step('draw: a new drawing from the example, on both papers', async () => {
+  await button('Close text').click();
+  await button('Drawings').click();
+  await page.getByRole('button', { name: 'New drawing' }).click();
+  await button('Open an example').click();
+  await page.locator('[data-shape="database"]').waitFor();
+  await shot('24-draw-example');
+  await button('Use dark paper').click();
+  await shot('25-draw-dark');
+  await settled();
+  const b = await board();
+  expect(
+    b.name === 'Status dashboard' && b.shapes.length === 8 && b.links.length === 7,
+    `${b.shapes.length}, ${b.links.length}`,
+  );
+});
+await step('draw: play writes it step by step', async () => {
+  await button('Play').click();
+  const player = page.getByRole('dialog', { name: 'Play drawing' });
+  await page.waitForTimeout(2600);
+  await shot('26-draw-play');
+  const count = () => player.locator('svg').first().locator('text').count();
+  const early = await count();
+  for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowRight');
+  await player.getByRole('button', { name: 'Replay' }).waitFor();
+  expect((await count()) > early, 'nothing was added while playing');
+  await page.keyboard.press('Escape');
+  await player.waitFor({ state: 'detached' });
+});
+await step('draw: every export is saved', async () => {
+  for (const f of ['png', 'svg', 'pdf', 'pptx']) {
+    await page.getByLabel('Export this drawing').selectOption(f);
+    await saved(new RegExp(`^Saved .+status-dashboard\\.${f}`));
+  }
+});
+await step('draw: start from the project, then delete the drawing', async () => {
+  await button('Drawings').click();
+  await page.getByRole('button', { name: 'New drawing' }).click();
+  await button('Start from my project').click();
+  await page.locator('[data-shape]').first().waitFor();
+  await shot('27-draw-project');
+  await settled();
+  await button('Drawings').click();
+  const list = page.getByRole('dialog', { name: 'Your drawings' });
+  await list.getByRole('listitem').nth(2).waitFor();
+  expect((await list.getByRole('listitem').count()) === 3, 'three drawings were expected');
+  await list.getByRole('button', { name: 'Delete mern-application' }).click();
+  await page.waitForTimeout(400);
+  expect((await controller.call('board.list', {})).length === 2, 'the drawing was not deleted');
+  await page.keyboard.press('Escape');
+});
 await step('impact: no changes, then a real change', async () => {
   await nav('Change impact');
   await button('Analyze changes').click();
@@ -399,6 +565,22 @@ await step('AI: preview shows the exact text and nothing is sent until approved'
     `sent text differs from the preview (${shown.length} and ${sent.length} characters)`,
   );
   await shot('08-impact-explained');
+});
+await step('draw: a description becomes a drawing through AI, after approval', async () => {
+  await nav('Draw');
+  await button('Drawings').click();
+  await page.getByRole('button', { name: 'New drawing' }).click();
+  await button('Write it as text').click();
+  await page.getByLabel('Describe it to AI').fill('A taxi booking app');
+  const before = received.length;
+  await button('Draw with AI').click();
+  const dialog = page.getByRole('dialog', { name: /^Run this with/ });
+  await dialog.waitFor();
+  expect(received.length === before, 'sent before approval');
+  await dialog.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.locator('[data-shape]').nth(2).waitFor();
+  expect((await page.getByLabel('Diagram text').inputValue()).includes('Taxi app -> Rides: Saves to [SQL]'), 'text');
+  await shot('28-draw-ai');
 });
 await step('drift: save a baseline, change the code, see the difference', async () => {
   await nav('Drift');
@@ -455,7 +637,7 @@ await step('design screen', async () => {
 await step('narrow window, dark theme', async () => {
   await page.setViewportSize({ width: 620, height: 800 });
   await theme('vscode-dark');
-  for (const s of ['Overview', 'Architecture', 'Change impact', 'Documents']) {
+  for (const s of ['Overview', 'Architecture', 'Draw', 'Change impact', 'Documents']) {
     await nav(s);
     await page.waitForTimeout(500);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

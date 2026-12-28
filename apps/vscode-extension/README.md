@@ -19,6 +19,26 @@ ArchVision parses your source on your own computer and draws the architecture it
 
 Edits change only the drawing. The analysis and your code stay as they are.
 
+## Draw from scratch
+
+Open **Draw** to make your own diagram. No analysis or AI is needed.
+
+- Pick a shape and click the page, or double-click anywhere to type. Select a shape and use its plus buttons to add the next one, already connected.
+- Or choose **Write as text**, and the diagram draws itself:
+
+```
+Customer -> Web app: Places an order
+Shop:
+  Web app [React]: Shows the shop
+  API [Node.js]
+Web app -> API: Sends the order [JSON]
+API -> Database: Saves it
+```
+
+- **Tidy up** arranges everything. **Play** draws the diagram step by step while you explain it.
+
+Drawings save themselves in VS Code's storage for this workspace, not in your project. Export the ones you want to share.
+
 ## What it does
 
 | Without AI | With your own AI key |

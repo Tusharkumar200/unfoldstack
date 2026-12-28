@@ -4,3 +4,5 @@ export * from './theme';
 export * from './color';
 export * from './symbols';
 export * from './scene';
+export * from './board';
+export * from './script';

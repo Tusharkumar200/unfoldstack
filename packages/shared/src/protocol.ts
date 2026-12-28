@@ -1,17 +1,19 @@
 import { z } from 'zod';
 import { ArchEdge, ArchNode, DriftReport, Evidence, Finding, ImpactReport, ReviewReport, Technology } from './model';
+import { Arrangement, Board, BoardFormat, Sketch } from './board';
 import { Diagram, DiagramEdits, ExportFormat, StyleId, ViewRequest } from './diagram';
 
 export const ProviderId = z.enum(['anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom']);
 export type ProviderId = z.infer<typeof ProviderId>;
 
-export const AiTask = z.enum(['enrich', 'impact', 'review', 'design']);
+export const AiTask = z.enum(['enrich', 'impact', 'review', 'design', 'sketch']);
 export type AiTask = z.infer<typeof AiTask>;
 
 export const Screen = z.enum([
   'welcome',
   'overview',
   'architecture',
+  'draw',
   'impact',
   'drift',
   'review',
@@ -156,6 +158,19 @@ export const METHODS = {
     }),
     result: z.object({ files: z.array(z.string()) }),
   },
+  'board.list': { params: none, result: z.array(z.object({ id: z.string(), name: z.string() })) },
+  'board.get': { params: z.object({ id: Board.shape.id }), result: Board },
+  'board.save': { params: z.object({ board: Board }), result: ok },
+  /** Asks first, in a native dialog. */
+  'board.delete': { params: z.object({ id: Board.shape.id }), result: z.object({ deleted: z.boolean() }) },
+  'board.arrange': {
+    params: z.object({ board: Board, parents: z.record(Board.shape.id, Board.shape.id).optional() }),
+    result: Arrangement,
+  },
+  'board.export': {
+    params: z.object({ board: Board, format: BoardFormat }),
+    result: z.object({ files: z.array(z.string()) }),
+  },
   'files.reveal': { params: z.object({ file: z.string().max(1000) }), result: ok },
   'settings.open': { params: z.object({ key: z.enum(['exclude', 'outputDirectory']) }), result: ok },
   'ai.configure': {
@@ -183,6 +198,7 @@ export const METHODS = {
       brief: DesignBrief.optional(),
       impact: ImpactReport.optional(),
       review: ReviewReport.optional(),
+      sketch: Sketch.optional(),
     }),
   },
 } as const;

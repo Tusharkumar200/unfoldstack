@@ -40,7 +40,7 @@ exports.run = async () => {
     api.controller.receive = function (m) { seen.push((m && m.method) + ' at ' + (Date.now() - began) + ' ms'); return receive.call(this, m); };
     let last; const state = await until(async () => { last = await api.controller.call('app.state', {}); return last.project && !last.busy && last; });
     ok('the page loads and its request scans the project', state && state.project.counts.endpoints === 7, JSON.stringify({ seen, waited: Date.now() - began, busy: last.busy, counts: last.project && last.project.counts, visible: api.panel().visible, focused: vscode.window.state.focused }));
-    for (const c of ['generateArchitecture', 'generateErDiagram', 'generateSequenceDiagram', 'reviewArchitecture', 'startOnboarding', 'exportDocumentation', 'configureProvider', 'designSystem']) await vscode.commands.executeCommand('archvision.' + c);
+    for (const c of ['generateArchitecture', 'generateErDiagram', 'generateSequenceDiagram', 'reviewArchitecture', 'startOnboarding', 'exportDocumentation', 'configureProvider', 'designSystem', 'draw']) await vscode.commands.executeCommand('archvision.' + c);
     const d = await api.controller.call('view.get', { request: { view: 'er' }, style: 'bright' });
     ok('diagrams are drawn', d.nodes.length === 3, d.nodes.length);
     const files = (await api.controller.call('export.diagram', { requests: [{ view: 'high-level' }, { view: 'sequence' }], format: 'pdf', style: 'bright' })).files;

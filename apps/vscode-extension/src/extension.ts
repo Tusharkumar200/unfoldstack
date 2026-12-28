@@ -22,12 +22,14 @@ const COMMANDS: Record<string, Omit<Navigate, 'kind'>> = {
   'archvision.startOnboarding': { screen: 'onboarding', run: true },
   'archvision.exportDocumentation': { screen: 'documents' },
   'archvision.configureProvider': { screen: 'provider' },
+  'archvision.draw': { screen: 'draw' },
   'archvision.designSystem': { screen: 'design' },
 };
 
 const NAV: { label: string; icon: string; command: string }[] = [
   { label: 'Overview', icon: 'home', command: 'archvision.openWorkspace' },
   { label: 'Architecture', icon: 'type-hierarchy', command: 'archvision.generateArchitecture' },
+  { label: 'Draw', icon: 'edit', command: 'archvision.draw' },
   { label: 'Change impact', icon: 'git-compare', command: 'archvision.analyzeImpact' },
   { label: 'Drift', icon: 'diff', command: 'archvision.detectDrift' },
   { label: 'Review', icon: 'checklist', command: 'archvision.reviewArchitecture' },

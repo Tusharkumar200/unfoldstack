@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Status on 2026-12-26: version 0.2.0 is built and packaged. It is not published.
+Status on 2026-12-28: version 0.3.0 is built and packaged. It is not published.
 
 ## Phases
 
@@ -16,6 +16,7 @@ Status on 2026-12-26: version 0.2.0 is built and packaged. It is not published.
 | 8 Exports | PNG, SVG, PDF, PPTX, GIF, Mermaid, Markdown, JSON | Done; slides of the example project checked in PowerPoint |
 | 9 Claude Skill | Skill, references, templates, example, JSON checker | Built; not run inside Claude |
 | 10 Hardening | Security review, packaging, notices, documentation | Done; publishing waits for the owner |
+| 11 Draw | Boards made by hand, from text, or from an AI description; step-by-step player; exports | Done; no live AI service tried |
 
 ## Known issues
 

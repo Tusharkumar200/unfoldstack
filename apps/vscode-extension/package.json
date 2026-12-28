@@ -2,7 +2,7 @@
   "name": "archvision-ai-vscode",
   "displayName": "ArchVision AI",
   "description": "See how a codebase fits together, what a change can affect, and where it has drifted from its design. Every diagram links back to source.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "archvision",
   "private": true,
   "license": "MIT",
@@ -67,6 +67,11 @@
         "command": "archvision.generateSequenceDiagram",
         "category": "ArchVision",
         "title": "Generate Sequence Diagram"
+      },
+      {
+        "command": "archvision.draw",
+        "category": "ArchVision",
+        "title": "Draw a Diagram"
       },
       {
         "command": "archvision.analyzeImpact",

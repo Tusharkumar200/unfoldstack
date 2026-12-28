@@ -7,6 +7,7 @@ import {
   KeyRound,
   Lightbulb,
   ListChecks,
+  PenTool,
   Ruler,
   Waypoints,
   X,
@@ -15,6 +16,7 @@ import { Component, StrictMode, useState, type ComponentType, type ReactNode } f
 import { createRoot } from 'react-dom/client';
 import type { Screen } from '@archvision/shared';
 import { Architecture } from './architecture';
+import { Draw } from './draw';
 import './index.css';
 import { Design, Documents, Drift, Impact, Onboarding, Overview, ProviderSettings, Review, Welcome } from './screens';
 import { Provider, useApp } from './store';
@@ -23,6 +25,7 @@ import { Button, Dialog, Problem, Working } from './ui';
 const NAV: [Screen, string, ComponentType<{ size?: number; className?: string; color?: string }>, string][] = [
   ['overview', 'Overview', House, 'ui'],
   ['architecture', 'Architecture', Waypoints, 'api'],
+  ['draw', 'Draw', PenTool, 'external'],
   ['impact', 'Change impact', GitCompareArrows, 'external'],
   ['drift', 'Drift', Ruler, 'data'],
   ['review', 'Review', ListChecks, 'logic'],
@@ -35,6 +38,7 @@ const SCREENS: Record<Screen, ComponentType> = {
   welcome: Welcome,
   overview: Overview,
   architecture: Architecture,
+  draw: Draw,
   impact: Impact,
   drift: Drift,
   review: Review,
@@ -55,9 +59,11 @@ function SendDialog() {
       ...(r.impact ? { impact: r.impact } : {}),
       ...(r.review ? { review: r.review } : {}),
       ...(r.brief ? { brief: r.brief } : {}),
+      ...(r.sketch ? { sketch: r.sketch } : {}),
       ...(r.questions ? { questions: r.questions } : {}),
     });
     if (p.task === 'design') go('design');
+    if (p.task === 'sketch') go('draw');
     notify({ text: r.message });
   };
   return (

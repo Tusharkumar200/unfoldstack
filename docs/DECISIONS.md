@@ -24,3 +24,8 @@ Newest last. Each entry gives the decision, the reason, and when to look at it a
 20. **Edits sit on top of the analysis.** They are stored by component id and applied after each scan, so a new scan keeps them and the model stays a record of the code. Added components are marked as added by the user, not found in code.
 21. **Edits are saved whole, not merged.** Undo is then just saving the previous set.
 22. **Icon and card styles keep separate positions.** Their components differ in size, so one arrangement would overlap in the other. Entity diagrams look the same in both and share one.
+23. **Hand-made drawings are separate from diagrams of the code.** A drawing says what someone means; a diagram of the code says what was found. "Start from my project" makes a copy, and nothing flows back.
+24. **The text and the drawing are one thing.** Only the drawing is stored, and its text is written from it. Two stored copies would drift apart. The cost is that comments and blank lines in the text are not kept.
+25. **Automatic layout stops once something is moved by hand.** New parts are then fitted in around it. "Tidy up" hands control back.
+26. **The board is our own SVG canvas, not React Flow.** Drawing tools, typing on the page, and arrows that end anywhere would have meant working against it. It draws the same shape list as every export.
+27. **Drawings live in workspace storage.** Nothing is written into the project without being asked for. Revisit if people want to keep them in Git.

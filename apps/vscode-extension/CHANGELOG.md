@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- **Draw**, a new section for making a diagram from scratch: shapes, icons, groups, arrows, notes, free text and a pen, with typing directly on the page
+- Write a diagram as plain text and it draws and arranges itself; the text and the drawing follow each other
+- Optionally describe a system to AI and get an editable drawing, with the usual preview before anything is sent
+- Play a drawing step by step to explain it, with its text written on screen
+- Start from an example or from your analyzed project, tidy up in one click, and export to PNG, SVG, PDF and PowerPoint
+
 ## 0.2.0
 
 - Six visual styles, used on screen and in every export

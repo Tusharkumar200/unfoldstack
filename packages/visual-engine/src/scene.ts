@@ -104,7 +104,7 @@ export const movePath = (d: string, x: number, y: number, k = 1) => {
   let i = 0;
   return d.replace(/-?\d+(?:\.\d+)?/g, (n) => String(n2(Number(n) * k + (i++ % 2 ? y : x))));
 };
-function move(s: Shape, x: number, y: number): Shape {
+export function move(s: Shape, x: number, y: number): Shape {
   if (s.kind === 'line') return { ...s, points: s.points.map((p) => ({ x: p.x + x, y: p.y + y })) };
   if (s.kind === 'path') return { ...s, d: movePath(s.d, x, y) };
   return { ...s, x: s.x + x, y: s.y + y };

@@ -10,6 +10,7 @@ import type {
   Result,
   ReviewReport,
   Screen,
+  Sketch,
   StyleId,
   TourStep,
   ViewRequest,
@@ -22,6 +23,8 @@ export interface Results {
   review?: ReviewReport;
   tour?: TourStep[];
   brief?: DesignBrief;
+  /** A diagram the AI wrote, waiting to be drawn. */
+  sketch?: Sketch | undefined;
   questions?: Result<'ai.run'>['questions'];
 }
 export interface Notice {

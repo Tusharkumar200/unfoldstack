@@ -60,6 +60,25 @@ describe('AI requests', () => {
     await expect(call('ai.run', { previewId: q.id })).rejects.toThrow('provider changed');
     expect(server.requests).toHaveLength(1);
   });
+  it('draws from a description, sending nothing about the project', async () => {
+    const reply = {
+      items: [{ name: 'Web app', kind: 'box', technology: 'React', description: '', group: '' }],
+      links: [],
+    };
+    const own = await modelServer(() => openAiReply(JSON.stringify(reply)));
+    try {
+      host.record.config.baseUrl = `${own.url}/v1`;
+      await call('project.analyze');
+      const p = await call('ai.prepare', { task: 'sketch', idea: 'A small shop' });
+      expect(own.requests).toHaveLength(0);
+      expect(p.files).toEqual([]);
+      expect(p.payload).toContain('A small shop');
+      expect(p.payload).not.toMatch(/orderController|mern-application|shopfront/);
+      expect((await call('ai.run', { previewId: p.id })).sketch).toEqual(reply);
+    } finally {
+      await own.close();
+    }
+  });
   it('needs a key before a hosted provider can be used', async () => {
     Object.assign(host.record.config, { provider: 'anthropic', model: '', baseUrl: '' });
     await expect(call('ai.prepare', { task: 'enrich' })).rejects.toThrow('API key');

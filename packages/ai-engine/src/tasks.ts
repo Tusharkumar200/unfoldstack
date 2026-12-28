@@ -6,6 +6,7 @@ import {
   edgeId,
   redactSecrets,
   Severity,
+  Sketch,
   type ArchNode,
   type ArchEdge,
   type Finding,
@@ -440,4 +441,42 @@ export function designToModel(r: DesignReply, now = new Date()): ArchitectureMod
       ? [`${dropped.length} proposed connections pointed at components that were not defined, and were left out.`]
       : [],
   });
+}
+
+// ---------- Drawing from a description ----------
+/** Limits are applied afterwards, because some providers reject them in a schema. */
+export const SketchReply = Sketch;
+export const sketchPrompt = (idea: string): Prompt => {
+  const c = new Context();
+  c.add('description', idea);
+  return c.done(
+    'You turn a description of a system into a small, clear architecture diagram in the C4 container style.',
+    `Rules for the diagram:
+- Draw only what the description says or plainly needs. Between 4 and 14 items suits most descriptions.
+- "name" is short and unique. "group" is the name of an item of kind "group" that holds this one, or "".
+- "kind": person for people, box for apps and services you build, database for data stores, external for systems run by others, group for a boundary around related items. Use another kind only when it says more.
+- "technology" is a few words such as "Java, Python", or "" when it was not mentioned. "description" is at most eight words.
+- Links use item names. "label" is a short verb phrase such as "Makes requests to". "technology" on a link is a format or protocol such as "JSON", or "".
+- "both" is true only when the arrow should point both ways.
+- List items in the order you would explain them.`,
+  );
+};
+export function acceptSketch(r: Sketch): Sketch {
+  const cut = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
+  return {
+    items: r.items.slice(0, 80).map((i) => ({
+      name: cut(i.name, 80),
+      kind: i.kind,
+      technology: cut(i.technology, 80).replace(/[[\]]/g, ''),
+      description: cut(i.description, 200),
+      group: cut(i.group, 80),
+    })),
+    links: r.links.slice(0, 160).map((l) => ({
+      from: cut(l.from, 80),
+      to: cut(l.to, 80),
+      label: cut(l.label, 100),
+      technology: cut(l.technology, 60).replace(/[[\]]/g, ''),
+      both: l.both,
+    })),
+  };
 }
