@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from 'lucide-rea
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Board, BoardLink, BoardShape } from '@archvision/shared';
 import { boundsOf, linkDrawing, PAPERS, shapeDrawing } from '@archvision/visual-engine/draw';
+import { gridStyle } from './grid';
 import { Shapes } from './drawn';
 import { Button } from './ui';
 
@@ -92,7 +93,7 @@ export function Player({ board, onClose }: { board: Board; onClose: () => void }
       aria-label="Play drawing"
       tabIndex={-1}
       className="absolute inset-0 z-30 flex flex-col"
-      style={{ background: p.paper, outline: 'none' }}
+      style={{ backgroundColor: p.paper, outline: 'none', ...(board.paper === 'dark' && gridStyle()) }}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') onClose();

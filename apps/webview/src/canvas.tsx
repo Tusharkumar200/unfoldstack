@@ -1,4 +1,6 @@
 import {
+  Background,
+  BackgroundVariant,
   ConnectionMode,
   ControlButton,
   Controls,
@@ -15,6 +17,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react';
+import { GRID_GAP, GRID_LINE } from './grid';
 import '@xyflow/react/dist/style.css';
 import clsx from 'clsx';
 import { Maximize } from 'lucide-react';
@@ -505,6 +508,7 @@ export function Canvas({ diagram: d, name: drawing, selected, hiddenLayers, movi
               <Maximize />
             </ControlButton>
           </Controls>
+          {look.dark && !look.grid && <Background variant={BackgroundVariant.Lines} gap={GRID_GAP} color={GRID_LINE} />}
         </ReactFlow>
       </div>
     </Edit.Provider>

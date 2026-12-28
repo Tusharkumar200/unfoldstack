@@ -18,6 +18,7 @@ import {
   textOn,
   type Rect,
 } from '@archvision/visual-engine/draw';
+import { gridStyle } from './grid';
 import { newId, type BoardStore } from './board-store';
 import { Shapes } from './drawn';
 
@@ -560,7 +561,7 @@ export function BoardCanvas({
       ref={box}
       tabIndex={-1}
       className="absolute inset-0 overflow-hidden"
-      style={{ background: p.paper, outline: 'none' }}
+      style={{ backgroundColor: p.paper, outline: 'none', ...(board.paper === 'dark' && gridStyle(view)) }}
       onKeyDown={(e) => {
         if (e.key === ' ' && e.target === box.current) {
           e.preventDefault();
