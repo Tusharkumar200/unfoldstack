@@ -431,6 +431,18 @@ export class Controller {
         if (!sketch.items.length) throw new Error('The reply had nothing to draw. Add more detail and try again.');
         return { message: 'Drew your description. Check it before you share it.', sketch };
       };
+    } else if (p.task === 'structure') {
+      const board = p.board;
+      if (!board?.shapes.length) throw new Error('Draw something first.');
+      schema = ai.StructureReply;
+      prompt = ai.structurePrompt(board);
+      run = async (signal, onProgress) => {
+        const reply = await ai.generate(config, { ...prompt, schema: ai.StructureReply, signal, onProgress });
+        return {
+          message: 'Fixed the diagram. Press Undo if you prefer it as it was.',
+          structure: { boardId: board.id, changes: ai.acceptStructure(reply) },
+        };
+      };
     } else {
       if (!p.idea?.trim()) throw new Error('Describe your idea first.');
       const answers = (p.answers ?? []).map((a) => ({ question: a.question ?? '', answer: a.answer ?? '' }));

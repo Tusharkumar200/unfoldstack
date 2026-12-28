@@ -7,7 +7,9 @@ import {
   redactSecrets,
   Severity,
   Sketch,
+  Structure,
   type ArchNode,
+  type Board,
   type ArchEdge,
   type Finding,
   type ImpactReport,
@@ -478,5 +480,55 @@ export function acceptSketch(r: Sketch): Sketch {
       technology: cut(l.technology, 60).replace(/[[\]]/g, ''),
       both: l.both,
     })),
+  };
+}
+
+// ---------- Fixing a drawing ----------
+export const StructureReply = Structure;
+export const structurePrompt = (b: Board): Prompt => {
+  const c = new Context();
+  // Masked one by one: once quotes are escaped as JSON, a password is no longer recognised.
+  const safe = (text: string) => {
+    const r = redactSecrets(text);
+    c.redactions += r.count;
+    return r.text;
+  };
+  const items = b.shapes
+    .filter((s) => !['text', 'note', 'pen'].includes(s.kind))
+    .map((s) => ({ id: s.id, shape: s.symbol ?? s.kind, text: safe(s.text) }));
+  const ids = new Set(items.map((i) => i.id));
+  const links = b.links.flatMap((l) =>
+    typeof l.from === 'string' && typeof l.to === 'string' && ids.has(l.from) && ids.has(l.to)
+      ? [{ id: l.id, from: l.from, to: l.to, text: safe(l.text) }]
+      : [],
+  );
+  if (!c.add('drawing', JSON.stringify({ items, links }, null, 1)))
+    throw new Error('This drawing is too large to send. Split it into smaller drawings.');
+  return c.done(
+    'You tidy up an architecture diagram that someone drew by hand, following the C4 container style.',
+    `Each item's text is its name on the first line, then optionally a [technology] line and a description.
+Return every item and link with its id, improved where needed:
+- Fix spelling, grammar and capitalisation. Keep names short, descriptions at most eight words, and link labels short verb phrases.
+- Move a technology mentioned in a name or description into "technology". Keep every fact; do not invent technologies, components or behaviour.
+- "kind": correct it when the name shows the shape is wrong, for example a database drawn as a box.
+- "group" is the id of the group that holds the item, or "". To group related items that have no group yet, add an item with a new id such as "new1" and kind "group". Only do this when it makes the diagram clearer.
+- Keep the language the drawing is written in, and leave empty text empty.`,
+  );
+};
+export function acceptStructure(r: Structure): Structure {
+  const cut = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
+  const plain = (s: string, n: number) => cut(s, n).replace(/[[\]]/g, '');
+  return {
+    items: r.items.slice(0, 200).map((i) => ({
+      id: cut(i.id, 60),
+      name: cut(i.name, 80),
+      kind: i.kind,
+      technology: plain(i.technology, 80),
+      description: cut(i.description, 200),
+      group: cut(i.group, 80),
+    })),
+    links: r.links
+      .slice(0, 400)
+      .map((l) => ({ id: cut(l.id, 60), label: cut(l.label, 100), technology: plain(l.technology, 60) })),
   };
 }

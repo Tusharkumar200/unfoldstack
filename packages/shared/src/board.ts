@@ -101,5 +101,12 @@ export const Sketch = z.object({
 export type Sketch = z.infer<typeof Sketch>;
 export type SketchItem = Sketch['items'][number];
 
+/** Better wording, kinds and grouping for things already drawn. An id that is not on the board is a new group. */
+export const Structure = z.object({
+  items: z.array(Sketch.shape.items.element.extend({ id: z.string() })),
+  links: z.array(z.object({ id: z.string(), label: z.string(), technology: z.string() })),
+});
+export type Structure = z.infer<typeof Structure>;
+
 export const BoardFormat = z.enum(['png', 'svg', 'pdf', 'pptx']);
 export type BoardFormat = z.infer<typeof BoardFormat>;

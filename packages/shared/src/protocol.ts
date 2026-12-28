@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { ArchEdge, ArchNode, DriftReport, Evidence, Finding, ImpactReport, ReviewReport, Technology } from './model';
-import { Arrangement, Board, BoardFormat, Sketch } from './board';
+import { Arrangement, Board, BoardFormat, Sketch, Structure } from './board';
 import { Diagram, DiagramEdits, ExportFormat, StyleId, ViewRequest } from './diagram';
 
 export const ProviderId = z.enum(['anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom']);
 export type ProviderId = z.infer<typeof ProviderId>;
 
-export const AiTask = z.enum(['enrich', 'impact', 'review', 'design', 'sketch']);
+export const AiTask = z.enum(['enrich', 'impact', 'review', 'design', 'sketch', 'structure']);
 export type AiTask = z.infer<typeof AiTask>;
 
 export const Screen = z.enum([
@@ -187,6 +187,7 @@ export const METHODS = {
       task: AiTask,
       idea: z.string().max(20000).optional(),
       answers: z.array(z.object({ question: z.string(), answer: z.string().max(4000) })).optional(),
+      board: Board.optional(),
     }),
     result: ContextPreview,
   },
@@ -199,6 +200,7 @@ export const METHODS = {
       impact: ImpactReport.optional(),
       review: ReviewReport.optional(),
       sketch: Sketch.optional(),
+      structure: z.object({ boardId: Board.shape.id, changes: Structure }).optional(),
     }),
   },
 } as const;

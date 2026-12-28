@@ -1,4 +1,5 @@
 import {
+  redactSecrets,
   SketchKind,
   SymbolId,
   type Board,
@@ -7,6 +8,7 @@ import {
   type Diagram,
   type Sketch,
   type SketchItem,
+  type Structure,
 } from '@archvision/shared';
 import { BOARD_COLORS, boundsOf, fitted, parentsOf, reshape, START_COLOR, START_SIZE, type Rect } from './board';
 
@@ -332,6 +334,73 @@ export function mergeSketch(b: Board, sketch: Sketch, newId: () => string): Merg
     parents,
     fresh,
     layout,
+  };
+}
+
+/**
+ * Applies better wording, kinds and grouping to what is drawn. Nothing is removed and no arrow is added.
+ * Text that held a secret was masked before sending, so it is left exactly as it was.
+ */
+export function restructure(b: Board, s: Structure, newId: () => string): Merged {
+  const shapes = new Map(b.shapes.filter((x) => !FREE.has(x.kind)).map((x) => [x.id, x]));
+  const secret = (text: string) => redactSecrets(text).count > 0;
+  const changed = new Map<string, BoardShape>();
+  for (const item of s.items) {
+    const old = shapes.get(item.id);
+    if (!old) continue;
+    let next = old;
+    const had = readText(old.text);
+    const now = {
+      name: clean(item.name) || nameOf(old),
+      technology: item.technology || had.technology,
+      description: item.description || had.description,
+    };
+    const differs =
+      now.name !== nameOf(old) || now.technology !== had.technology || now.description !== had.description;
+    if (differs && nameOf(old) && !secret(old.text)) next = { ...next, text: wordsOf(now).slice(0, 4000) };
+    // A group stays a group, and an icon keeps the picture that was chosen for it.
+    if (item.kind !== kindOf(old) && item.kind !== 'group' && old.kind !== 'group' && old.kind !== 'icon')
+      next = { ...next, ...look(item.kind) };
+    if (next === old) continue;
+    const size = next.kind === old.kind ? old : START_SIZE[next.kind];
+    changed.set(old.id, fitted({ ...next, w: size.w, h: size.h }));
+  }
+
+  // Groups that did not exist, kept only when something goes into them.
+  const made: BoardShape[] = [];
+  const groups = new Map([...shapes.values()].filter((x) => x.kind === 'group').map((x) => [x.id, x.id]));
+  for (const item of s.items) {
+    if (shapes.has(item.id) || groups.has(item.id) || item.kind !== 'group' || !clean(item.name)) continue;
+    if (!s.items.some((x) => x.group === item.id && shapes.has(x.id))) continue;
+    const id = newId();
+    groups.set(item.id, id);
+    made.push({ id, ...look('group'), x: 0, y: 0, ...START_SIZE.group, text: wordsOf(item), size: 'm' });
+  }
+
+  const parents = parentsOf([...shapes.values()]);
+  for (const item of s.items) {
+    const id = shapes.has(item.id) ? item.id : groups.get(item.id);
+    const g = groups.get(item.group);
+    if (!id || !g || id === g) continue;
+    let p: string | undefined = g;
+    for (let i = 0; p && p !== id && i < 50; i++) p = parents[p];
+    if (!p) parents[id] = g;
+  }
+
+  const labels = new Map(s.links.map((l) => [l.id, l]));
+  return {
+    board: {
+      ...b,
+      shapes: [...made, ...b.shapes.map((x) => changed.get(x.id) ?? x)].slice(0, 1000),
+      links: b.links.map((l) => {
+        const to = labels.get(l.id);
+        const text = to && labelOf({ ...to, from: '', to: '', both: false }).slice(0, 1000);
+        return text && !secret(l.text) ? { ...l, text } : l;
+      }),
+    },
+    parents,
+    fresh: made.map((x) => x.id),
+    layout: true,
   };
 }
 

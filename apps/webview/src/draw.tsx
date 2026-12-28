@@ -48,6 +48,7 @@ import {
   PAPERS,
   parseScript,
   reshape,
+  restructure,
   settle,
   sketchDiagram,
   SYMBOLS,
@@ -114,7 +115,7 @@ export function Draw() {
 }
 
 function Studio({ store }: { store: BoardStore & { board: Board } }) {
-  const { act, notify, results, setResults, state } = useApp();
+  const { act, askAi, go, notify, results, setResults, state } = useApp();
   const { board } = store;
   const canvas = useRef<CanvasHandle>(null);
   const [tool, setToolNow] = useState<Tool>('select');
@@ -167,6 +168,29 @@ function Studio({ store }: { store: BoardStore & { board: Board } }) {
     void apply(sketch);
     setWriting(true);
   }, [sketch, apply, setResults]);
+
+  const { structure } = results;
+  useEffect(() => {
+    if (!structure) return;
+    setResults({ structure: undefined });
+    void (async () => {
+      const base = store.now();
+      const changed = () =>
+        notify({ text: 'The drawing changed while waiting. Press Fix with AI again.', error: true });
+      if (base.id !== structure.boardId) return changed();
+      const m = restructure(base, structure.changes, newId);
+      const a = await act('board.arrange', { board: m.board, parents: m.parents });
+      if (!a) return;
+      if (store.now() !== base) return changed();
+      store.commit(applyArrangement(m.board, a));
+      requestAnimationFrame(() => canvas.current?.fit(true));
+    })();
+  }, [structure, act, notify, setResults, store]);
+  const fix = () => {
+    const ai = state?.ai;
+    if (!ai || (ai.needsKey && !ai.hasKey)) return go('provider');
+    void askAi({ task: 'structure', board: store.now() });
+  };
 
   const fromProject = async () => {
     const d = await act('view.get', { request: { view: 'c4-container', model: 'project' }, style: 'bright' });
@@ -246,6 +270,9 @@ function Studio({ store }: { store: BoardStore & { board: Board } }) {
         </Button>
         <Button disabled={empty} onClick={() => void arrange()} title="Line everything up automatically">
           <LayoutDashboard size={15} aria-hidden /> Tidy up
+        </Button>
+        <Button disabled={empty} onClick={fix} title="AI fixes the wording, shape types and grouping, then arranges it">
+          <Sparkles size={15} aria-hidden /> Fix with AI
         </Button>
         <Button disabled={empty} onClick={() => setPlaying(true)} title="Draw it step by step, to explain it">
           <Play size={15} aria-hidden /> Play

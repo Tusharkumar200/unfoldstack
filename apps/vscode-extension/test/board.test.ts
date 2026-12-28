@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { acceptSketch, previewText, sketchPrompt, SketchReply } from '@archvision/ai-engine';
+import { acceptSketch, previewText, structurePrompt, sketchPrompt, SketchReply } from '@archvision/ai-engine';
 import { Board, type BoardLink, type BoardShape } from '@archvision/shared';
 import {
   applyArrangement,
@@ -14,6 +14,7 @@ import {
   mergeSketch,
   parentsOf,
   parseScript,
+  restructure,
   settle,
   toSvg,
   writeScript,
@@ -279,5 +280,46 @@ describe('saving and exporting', () => {
       shapes: [{ id: 'a', kind: 'box', x: 0, y: 0, w: 900, h: 90, text: '<script>alert(1)</script>' }],
     });
     expect(toSvg(boardScene(board))).not.toContain('<script');
+  });
+});
+
+describe('fixing a drawing with AI', () => {
+  const item = (s: BoardShape, over: object) => ({
+    id: s.id,
+    name: s.text.split('\n')[0]!,
+    kind: 'box' as const,
+    technology: '',
+    description: '',
+    group: '',
+    ...over,
+  });
+  it('improves wording, kinds and grouping without removing anything', async () => {
+    const before = await draw('web ap: shows shop\ndb\nweb ap -> db: save');
+    const [app, db] = [byName(before, 'web ap'), byName(before, 'db')];
+    expect(structurePrompt(before).prompt).toContain('web ap');
+    const m = restructure(
+      before,
+      {
+        items: [
+          item(app, { name: 'Web app', group: 'new1' }),
+          item(db, { name: 'Database', kind: 'database', group: 'new1' }),
+          item(app, { id: 'new1', name: 'Shop', kind: 'group' }),
+        ],
+        links: [{ id: before.links[0]!.id, label: 'Saves orders', technology: 'SQL' }],
+      },
+      id,
+    );
+    expect(m.board.shapes).toHaveLength(3);
+    expect(byName(m.board, 'Web app')).toMatchObject({ id: app.id, text: 'Web app\nshows shop' });
+    expect(byName(m.board, 'Database').id).toBe(db.id);
+    expect(m.parents[app.id]).toBe(byName(m.board, 'Shop').id);
+    expect(m.board.links[0]!.text).toBe('Saves orders\n[SQL]');
+  });
+  it('leaves text that holds a secret, and anything the reply skips', async () => {
+    const before = await draw('api: password = "hunter2hunter2"\nworker');
+    expect(structurePrompt(before).prompt).not.toContain('hunter2');
+    const api = byName(before, 'api');
+    const m = restructure(before, { items: [item(api, { name: 'API' })], links: [] }, id);
+    expect(m.board.shapes.map((s) => s.text)).toEqual(before.shapes.map((s) => s.text));
   });
 });

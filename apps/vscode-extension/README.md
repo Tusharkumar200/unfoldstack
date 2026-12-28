@@ -35,6 +35,7 @@ Web app -> API: Sends the order [JSON]
 API -> Database: Saves it
 ```
 
+- **Fix with AI** corrects the wording, shape types and grouping of your drawing, then arranges it. You see the text before it is sent, nothing is removed, and Undo brings the old drawing back.
 - **Tidy up** arranges everything. **Play** draws the diagram step by step while you explain it.
 
 Drawings save themselves in VS Code's storage for this workspace, not in your project. Export the ones you want to share.

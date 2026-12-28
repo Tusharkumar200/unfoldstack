@@ -61,9 +61,10 @@ function SendDialog() {
       ...(r.brief ? { brief: r.brief } : {}),
       ...(r.sketch ? { sketch: r.sketch } : {}),
       ...(r.questions ? { questions: r.questions } : {}),
+      ...(r.structure ? { structure: r.structure } : {}),
     });
     if (p.task === 'design') go('design');
-    if (p.task === 'sketch') go('draw');
+    if (p.task === 'sketch' || p.task === 'structure') go('draw');
     notify({ text: r.message });
   };
   return (

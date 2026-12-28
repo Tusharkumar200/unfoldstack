@@ -26,6 +26,8 @@ export interface Results {
   /** A diagram the AI wrote, waiting to be drawn. */
   sketch?: Sketch | undefined;
   questions?: Result<'ai.run'>['questions'];
+  /** AI fixes waiting to be applied to a drawing. */
+  structure?: Result<'ai.run'>['structure'];
 }
 export interface Notice {
   text: string;
