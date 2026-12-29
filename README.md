@@ -1,5 +1,11 @@
 <p align="center">
-  <img width="1280" height="640" alt="social-preview" src="https://github.com/user-attachments/assets/dd232002-9649-4fc1-903a-c493c1d90580" />
+  <a href="https://drive.google.com/file/d/1NhHRU9KrEQzBhUyVMe_HkvcTwb_Lncls/view">
+    <img width="1280" height="640" alt="UnfoldStack: watch the 30-second launch video" src="https://github.com/user-attachments/assets/dd232002-9649-4fc1-903a-c493c1d90580" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://drive.google.com/file/d/1NhHRU9KrEQzBhUyVMe_HkvcTwb_Lncls/view"><strong>▶ Watch the launch video (30 seconds)</strong></a>
 </p>
 
 <h1 align="center">UnfoldStack</h1>
