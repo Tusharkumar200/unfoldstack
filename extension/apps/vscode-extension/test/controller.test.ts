@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   c.dispose();
-  await new Promise((r) => setTimeout(r, 50));
+  await c.idle();
   project.remove();
   rmSync(host.platform.storageDir, { recursive: true, force: true, maxRetries: 5 });
 });

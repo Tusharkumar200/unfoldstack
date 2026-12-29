@@ -68,6 +68,7 @@ export class Controller {
   private restored: Promise<void> | undefined;
   private readonly previews = new Map<string, PendingAi>();
   private aiModule: typeof Ai | undefined;
+  private readonly pushes = new Set<Promise<void>>();
 
   constructor(
     private readonly platform: Platform,
@@ -114,12 +115,16 @@ export class Controller {
     this.previews.clear();
     void this.pushState();
   }
-  async pushState() {
-    try {
-      this.platform.emit({ kind: 'state', state: await this.state() });
-    } catch (e) {
-      this.platform.log(`Could not refresh the page: ${errorMessage(e)}`);
-    }
+  pushState(): Promise<void> {
+    const push = this.state()
+      .then((state) => this.platform.emit({ kind: 'state', state }))
+      .catch((e: unknown) => this.platform.log(`Could not refresh the page: ${errorMessage(e)}`));
+    this.pushes.add(push);
+    return push.finally(() => this.pushes.delete(push));
+  }
+  /** Resolves once no page refresh is running. Each one may have Git working inside the project folder. */
+  async idle() {
+    while (this.pushes.size) await Promise.allSettled(this.pushes);
   }
 
   // ---------- State ----------
