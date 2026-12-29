@@ -95,8 +95,8 @@ Solid lines were found in code, dashed lines are inferred, and dotted lines are 
 The extension is not on the Marketplace yet.
 
 ```sh
-git clone https://github.com/tushar-atwork/ArchVision.git
-cd ArchVision/extension
+git clone https://github.com/Tusharkumar200/unfoldstack.git
+cd unfoldstack/extension
 pnpm install
 pnpm run package
 code --install-extension unfoldstack.vsix
@@ -146,7 +146,7 @@ Before any request, a dialog shows the destination, the model, the size, and the
 ## Folder structure
 
 ```
-ArchVision/
+unfoldstack/
 ├── README.md                 This file
 ├── LICENSE                   MIT
 └── extension/                The whole VS Code extension. Run all commands here
@@ -155,6 +155,8 @@ ArchVision/
     │   │   ├── src/          Commands, controller, worker, Git, exports, AI loading
     │   │   ├── test/         Controller, AI, drawing, export tests
     │   │   ├── media/        Icons
+    │   │   ├── README.md     Text for the extension's own page
+    │   │   ├── CHANGELOG.md  Release notes
     │   │   └── package.json  Extension manifest: commands, settings, version
     │   └── webview/          The page inside the panel (React)
     │       └── src/          Screens, diagram canvas, drawing board, player
@@ -165,11 +167,13 @@ ArchVision/
     │   ├── ai-engine/            Providers, prompts, reply validation
     │   ├── visual-engine/        Views, layout, styles, Mermaid, drawing
     │   └── export-engine/        PNG, SVG, PDF, PowerPoint, GIF
-    ├── docs/                 Design and security documents, README images
+    ├── docs/                 Design and security documents
+    │   └── images/           Screenshots and GIFs used in this file
     ├── scripts/              Browser test, VS Code test, third-party notices
     ├── test-fixtures/        Three small sample projects that tests read
     ├── package.json          Workspace scripts
-    └── pnpm-workspace.yaml   Workspace layout
+    ├── pnpm-workspace.yaml   Workspace layout
+    └── tsconfig*.json, eslint.config.js, vitest.config.ts   Tool settings
 ```
 
 `apps/` holds the two things that run. `packages/` holds the logic they use. `shared` depends on no other package here.
@@ -246,7 +250,7 @@ Contributions are welcome: bug reports, fixes, support for more frameworks, new 
 
 ### Report a bug or suggest a feature
 
-Open an issue at <https://github.com/tushar-atwork/ArchVision/issues> and include:
+Open an issue at <https://github.com/Tusharkumar200/unfoldstack/issues> and include:
 
 - what you did, what you expected, and what happened
 - your operating system, VS Code version, and UnfoldStack version
@@ -316,7 +320,7 @@ See [Security](extension/docs/SECURITY.md) for the threat model.
 ## Publishing
 
 1. Create a publisher at <https://marketplace.visualstudio.com/manage> and set its id as `publisher` in `extension/apps/vscode-extension/package.json`. The current value, `unfoldstack`, is a placeholder.
-2. Add a `repository` field to the same file, and remove `"private": true`.
+2. Add a `repository` field with `https://github.com/Tusharkumar200/unfoldstack` to the same file, and remove `"private": true`.
 3. Add a security contact to `extension/docs/SECURITY.md`.
 4. Update `version` and `CHANGELOG.md`.
 5. Run every check, then `pnpm run package`, and test it with `pnpm test:vscode <unpacked VSIX>/extension`.
