@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work, or the analysis is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include API keys, private source code, or details of a security weakness.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Code sample
+      description: If the analysis was wrong, a small example that shows the problem.
+      render: typescript
+  - type: input
+    id: version
+    attributes:
+      label: UnfoldStack version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and VS Code version
+    validations:
+      required: true
