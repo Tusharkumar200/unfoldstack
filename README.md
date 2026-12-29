@@ -101,9 +101,15 @@ Solid lines were found in code, dashed lines are inferred, and dotted lines are 
 | Git | Any recent | Change impact and baselines |
 | Google Chrome | Any recent | Only for `pnpm test:ui` |
 
-### Build and install
+### Install
 
-The extension is not on the Marketplace yet.
+Get it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Tusharkumar200.unfoldstack-vscode), search for **UnfoldStack** in the Extensions view, or run:
+
+```sh
+code --install-extension Tusharkumar200.unfoldstack-vscode
+```
+
+### Build from source
 
 ```sh
 git clone https://github.com/Tusharkumar200/unfoldstack.git
@@ -299,12 +305,11 @@ See [Security](extension/docs/SECURITY.md) for the threat model.
 
 ## Publishing
 
-1. Create a publisher at <https://marketplace.visualstudio.com/manage> and set its id as `publisher` in `extension/apps/vscode-extension/package.json`. The current value, `unfoldstack`, is a placeholder.
-2. Add a `repository` field with `https://github.com/Tusharkumar200/unfoldstack` to the same file, and remove `"private": true`.
-3. Add a security contact to `extension/docs/SECURITY.md`.
-4. Update `version` and `CHANGELOG.md`.
-5. Run every check, then `pnpm run package`, and test it with `pnpm test:vscode <unpacked VSIX>/extension`.
-6. Run `npx vsce login <publisher>`, then `npx vsce publish --packagePath ../../unfoldstack.vsix` from `apps/vscode-extension`.
+Published as [`Tusharkumar200.unfoldstack-vscode`](https://marketplace.visualstudio.com/items?itemName=Tusharkumar200.unfoldstack-vscode). To release a new version:
+
+1. Update `version` in `extension/apps/vscode-extension/package.json`, and `CHANGELOG.md` beside it.
+2. Run every check, then `pnpm run package`, and test it with `pnpm test:vscode <unpacked VSIX>/extension`.
+3. Upload `extension/unfoldstack.vsix` at <https://marketplace.visualstudio.com/manage>.
 
 ## License
 
