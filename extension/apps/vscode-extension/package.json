@@ -3,12 +3,31 @@
   "displayName": "UnfoldStack",
   "description": "Your architecture, unfolded. See how a codebase fits together, what a change can affect, and where it has drifted from its design. Every diagram links back to source.",
   "version": "1.0.0",
-  "publisher": "unfoldstack",
+  "publisher": "Tusharkumar200",
   "private": true,
   "license": "MIT",
+  "author": {
+    "name": "Tushar Kumar",
+    "url": "https://github.com/Tusharkumar200"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tusharkumar200/unfoldstack.git",
+    "directory": "extension/apps/vscode-extension"
+  },
+  "homepage": "https://github.com/Tusharkumar200/unfoldstack#readme",
+  "bugs": {
+    "url": "https://github.com/Tusharkumar200/unfoldstack/issues"
+  },
+  "qna": "https://github.com/Tusharkumar200/unfoldstack/issues",
+  "pricing": "Free",
   "type": "commonjs",
   "main": "./dist/extension.js",
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#12122b",
+    "theme": "dark"
+  },
   "categories": [
     "Visualization",
     "AI",
@@ -16,10 +35,25 @@
   ],
   "keywords": [
     "architecture",
+    "architecture diagram",
     "diagram",
+    "visualization",
     "c4",
+    "er diagram",
+    "sequence diagram",
+    "data flow",
+    "dependency graph",
+    "impact analysis",
+    "architecture drift",
+    "code review",
+    "onboarding",
     "documentation",
-    "impact analysis"
+    "mermaid",
+    "typescript",
+    "javascript",
+    "prisma",
+    "sql",
+    "ai"
   ],
   "engines": {
     "vscode": "^1.100.0"

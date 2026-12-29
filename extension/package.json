@@ -1,13 +1,46 @@
 {
   "name": "unfoldstack",
+  "displayName": "UnfoldStack",
+  "description": "Your architecture, unfolded. See how a codebase fits together, what a change can affect, and where it has drifted from its design. Every diagram links back to source.",
   "version": "1.0.0",
+  "publisher": "Tusharkumar200",
+  "icon": "apps/vscode-extension/media/icon.png",
+  "engines": {
+    "node": ">=22",
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Visualization",
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "architecture",
+    "architecture diagram",
+    "diagram",
+    "visualization",
+    "c4",
+    "er diagram",
+    "sequence diagram",
+    "data flow",
+    "dependency graph",
+    "impact analysis",
+    "architecture drift",
+    "code review",
+    "onboarding",
+    "documentation",
+    "mermaid",
+    "typescript",
+    "javascript",
+    "prisma",
+    "sql",
+    "ai"
+  ],
   "private": true,
   "type": "module",
   "license": "MIT",
+  "author": "Tushar Kumar",
   "packageManager": "pnpm@12.31.0",
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
     "build": "pnpm --filter @unfoldstack/webview build && pnpm --filter unfoldstack-vscode build",
     "typecheck": "tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/tsc.tsbuildinfo",
@@ -34,5 +67,13 @@
     "typescript": "6.0.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tusharkumar200/unfoldstack.git"
+  },
+  "homepage": "https://github.com/Tusharkumar200/unfoldstack#readme",
+  "bugs": {
+    "url": "https://github.com/Tusharkumar200/unfoldstack/issues"
   }
 }
