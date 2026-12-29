@@ -7,5 +7,5 @@ coverage/
 *.key
 *.log
 .vscode-test/
-apps/vscode-extension/LICENSE
-.archvision/
+extension/apps/vscode-extension/LICENSE
+.unfoldstack/

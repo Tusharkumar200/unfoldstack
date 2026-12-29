@@ -1,0 +1,16 @@
+{
+  "name": "@unfoldstack/architecture-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./review": "./src/review.ts",
+    "./impact": "./src/impact.ts"
+  },
+  "dependencies": {
+    "@unfoldstack/shared": "workspace:*",
+    "@unfoldstack/project-scanner": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

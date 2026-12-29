@@ -1,0 +1,205 @@
+{
+  "name": "unfoldstack-vscode",
+  "displayName": "UnfoldStack",
+  "description": "Your architecture, unfolded. See how a codebase fits together, what a change can affect, and where it has drifted from its design. Every diagram links back to source.",
+  "version": "1.0.0",
+  "publisher": "unfoldstack",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "./dist/extension.js",
+  "icon": "media/icon.png",
+  "categories": [
+    "Visualization",
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "architecture",
+    "diagram",
+    "c4",
+    "documentation",
+    "impact analysis"
+  ],
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "activationEvents": [
+    "onWebviewPanel:unfoldstack"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Source is analyzed without running it. Git features stay off until you trust the workspace.",
+      "restrictedConfigurations": [
+        "unfoldstack.exclude",
+        "unfoldstack.outputDirectory"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "UnfoldStack reads files from disk."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "unfoldstack.openWorkspace",
+        "category": "UnfoldStack",
+        "title": "Open Workspace"
+      },
+      {
+        "command": "unfoldstack.analyzeProject",
+        "category": "UnfoldStack",
+        "title": "Analyze Project"
+      },
+      {
+        "command": "unfoldstack.generateArchitecture",
+        "category": "UnfoldStack",
+        "title": "Generate Architecture"
+      },
+      {
+        "command": "unfoldstack.generateErDiagram",
+        "category": "UnfoldStack",
+        "title": "Generate ER Diagram"
+      },
+      {
+        "command": "unfoldstack.generateSequenceDiagram",
+        "category": "UnfoldStack",
+        "title": "Generate Sequence Diagram"
+      },
+      {
+        "command": "unfoldstack.draw",
+        "category": "UnfoldStack",
+        "title": "Draw a Diagram"
+      },
+      {
+        "command": "unfoldstack.analyzeImpact",
+        "category": "UnfoldStack",
+        "title": "Analyze Change Impact"
+      },
+      {
+        "command": "unfoldstack.detectDrift",
+        "category": "UnfoldStack",
+        "title": "Detect Architecture Drift"
+      },
+      {
+        "command": "unfoldstack.reviewArchitecture",
+        "category": "UnfoldStack",
+        "title": "Review Architecture"
+      },
+      {
+        "command": "unfoldstack.startOnboarding",
+        "category": "UnfoldStack",
+        "title": "Start Project Onboarding"
+      },
+      {
+        "command": "unfoldstack.designSystem",
+        "category": "UnfoldStack",
+        "title": "Design a New System"
+      },
+      {
+        "command": "unfoldstack.exportDocumentation",
+        "category": "UnfoldStack",
+        "title": "Export Documentation"
+      },
+      {
+        "command": "unfoldstack.configureProvider",
+        "category": "UnfoldStack",
+        "title": "Configure AI Provider"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "unfoldstack",
+          "title": "UnfoldStack",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "unfoldstack": [
+        {
+          "id": "unfoldstack.navigation",
+          "name": "Workspace"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "UnfoldStack",
+      "properties": {
+        "unfoldstack.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "node_modules/",
+            ".git/",
+            "dist/",
+            "build/",
+            "out/",
+            "coverage/",
+            ".next/",
+            ".turbo/",
+            "vendor/",
+            "*.min.js",
+            ".env*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "*.pfx"
+          ],
+          "markdownDescription": "Files UnfoldStack never reads or sends, in `.gitignore` syntax. Your root `.gitignore` also applies. Secret files, `.git`, and `node_modules` stay excluded even if removed here."
+        },
+        "unfoldstack.outputDirectory": {
+          "type": "string",
+          "default": ".unfoldstack",
+          "description": "Folder for generated diagrams, documents, reports, and rules, relative to the workspace."
+        },
+        "unfoldstack.ai.provider": {
+          "type": "string",
+          "scope": "application",
+          "default": "anthropic",
+          "enum": [
+            "anthropic",
+            "openai",
+            "gemini",
+            "groq",
+            "openrouter",
+            "ollama",
+            "custom"
+          ],
+          "description": "AI provider. Set API keys with the command \"UnfoldStack: Configure AI Provider\", never in settings."
+        },
+        "unfoldstack.ai.model": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Model name. Empty uses the provider's default when there is one."
+        },
+        "unfoldstack.ai.baseUrl": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Endpoint address, for custom or self-hosted providers."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "package": "vsce package --no-dependencies --out ../../unfoldstack.vsix"
+  },
+  "devDependencies": {
+    "@unfoldstack/ai-engine": "workspace:*",
+    "@unfoldstack/architecture-engine": "workspace:*",
+    "@unfoldstack/export-engine": "workspace:*",
+    "@unfoldstack/project-scanner": "workspace:*",
+    "@unfoldstack/shared": "workspace:*",
+    "@unfoldstack/visual-engine": "workspace:*",
+    "@vscode/vsce": "^4.1.1",
+    "zod": "^4.6.7"
+  }
+}

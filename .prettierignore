@@ -1,6 +1,0 @@
-dist
-coverage
-pnpm-lock.yaml
-examples
-claude-skill
-*.md
