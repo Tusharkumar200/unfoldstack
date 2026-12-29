@@ -10,7 +10,7 @@ UnfoldStack is a VS Code extension that reads a project's source, draws the arch
 
 Everything runs on your computer. There is no account, server, or telemetry. AI is optional and uses your own key.
 
-![System overview diagram of a sample shop project](extension/docs/images/system-overview.png)
+![The flow moving through the system overview of a sample shop project](extension/docs/images/system-flow.gif)
 
 - [Screenshots](#screenshots)
 - [What it does](#what-it-does)
@@ -27,13 +27,19 @@ Everything runs on your computer. There is no account, server, or telemetry. AI 
 
 ## Screenshots
 
-These show the sample shop project in [extension/test-fixtures/mern-application](extension/test-fixtures/mern-application).
+These show the sample shop project in [extension/test-fixtures/mern-application](extension/test-fixtures/mern-application), in dark mode with the **Cloud tiles** style.
 
-### Project overview
+### Request flow
 
-Counts, findings, and technologies found in the code.
+One request, step by step, from the page to the database and outside services.
 
-![Project overview with module and endpoint counts, findings and technologies](extension/docs/images/project-overview.png)
+![Animated sequence diagram of POST /api/orders](extension/docs/images/request-flow.gif)
+
+### System overview
+
+The whole project on one page. Select **Animate flow** to see it move, as at the top.
+
+![System overview in dark mode with Cloud tiles icons](extension/docs/images/system-overview.png)
 
 ### Component details
 
@@ -41,17 +47,11 @@ Select a component to see its evidence, open its source, or change how it looks.
 
 ![Selected controller with its colour, symbol, source link and dependencies](extension/docs/images/component-details.png)
 
-### Request sequence
+### Project overview
 
-One request, from the page to the database and outside services.
+Counts, findings, and technologies found in the code.
 
-![Sequence diagram of POST /api/orders](extension/docs/images/request-sequence.png)
-
-### Visual styles
-
-The system overview in the Night 3D style, one of six.
-
-![System overview in the dark Night 3D style](extension/docs/images/night-style.png)
+![Project overview with module and endpoint counts, findings and technologies](extension/docs/images/project-overview.png)
 
 ### Draw your own
 
