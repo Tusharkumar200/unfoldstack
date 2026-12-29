@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="extension/apps/vscode-extension/media/icon.png" alt="UnfoldStack logo" width="128">
+  <img width="1280" height="640" alt="social-preview" src="https://github.com/user-attachments/assets/dd232002-9649-4fc1-903a-c493c1d90580" />
 </p>
 
 <h1 align="center">UnfoldStack</h1>
